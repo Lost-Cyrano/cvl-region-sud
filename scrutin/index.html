@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rapports des scrutins</title>
+    <style>
+        :root { --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --text-light: #64748b; --border: #e2e8f0; --success: #10b981; --danger: #ef4444; --warning: #f59e0b; --an: #1b558a; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 1rem; }
+        .container { width: 100%; max-width: 1000px; display: flex; flex-direction: column; gap: 1rem; }
+        .card { background: var(--card); border-radius: 12px; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid var(--border); }
+        h1 { font-size: 1.5rem; margin-bottom: 1rem; text-align: center; }
+        h2 { font-size: 1.2rem; margin-bottom: 0.75rem; }
+        h3 { font-size: 1rem; margin-bottom: 0.5rem; }
+        p { color: var(--text-light); font-size: 0.9rem; line-height: 1.4; }
+        button { background: var(--primary); color: white; border: none; padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: background 0.2s; width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+        button:hover:not(:disabled) { background: var(--primary-hover); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        button.secondary { background: var(--text-light); }
+        button.secondary:hover:not(:disabled) { background: #475569; }
+        button.outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+        button.outline:hover:not(:disabled) { background: var(--bg); }
+        button.small { width: auto; padding: 0.5rem 0.85rem; font-size: 0.85rem; }
+        input { width: 100%; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: var(--bg); color: var(--text); }
+        input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
+        .hidden { display: none !important; }
+        .badge { display: inline-block; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+        .badge.info { background: #dbeafe; color: #1e40af; }
+        .badge.success { background: #d1fae5; color: #065f46; }
+        .scrutin-item { padding: 0.9rem; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 0.75rem; cursor: pointer; transition: all 0.15s; background: var(--card); }
+        .scrutin-item:hover { border-color: var(--primary); box-shadow: 0 2px 8px rgba(37,99,235,0.1); }
+        .scrutin-item h3 { color: var(--text); margin-bottom: 0.4rem; }
+        .scrutin-item .meta { font-size: 0.8rem; color: var(--text-light); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+        .toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--text); color: white; padding: 0.75rem 1.5rem; border-radius: 8px; font-size: 0.9rem; z-index: 1000; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+        .toast.show { opacity: 1; }
+        .nav-bar { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 0.5rem; }
+        .nav-bar .brand { font-weight: 700; color: var(--an); }
+        .nav-bar .actions { display: flex; gap: 0.5rem; }
+        #loading-screen { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; padding: 1rem; text-align: center; }
+        #loading-screen .spinner { width: 48px; height: 48px; border: 4px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 1rem; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        #loading-screen .err { color: var(--danger); font-size: 0.9rem; margin-top: 0.75rem; max-width: 32rem; word-break: break-word; }
+        /* Vue rapport : l'iframe prend toute la largeur */
+        #report-view { width: 100%; }
+        .report-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 0.75rem; }
+        .report-header .title { font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #hemicycle-frame {
+            display: block;
+            width: 100%;
+            height: 90vh;
+            min-height: 700px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: #fff;
+        }
+        .no-results { text-align: center; color: var(--text-light); padding: 2rem 0; }
+    </style>
+</head>
+<body>
+
+    <!-- Écran de chargement initial -->
+    <div id="loading-screen">
+        <div class="spinner"></div>
+        <p id="loading-status">Chargement des rapports…</p>
+        <p class="err" id="loading-error"></p>
+    </div>
+
+    <!-- Application (masquée tant que le chargement initial n'est pas fini) -->
+    <div class="container hidden" id="app-container">
+
+        <!-- Barre de navigation (masquée si non connecté) -->
+        <div class="nav-bar" id="nav-bar">
+            <span class="brand">Rapports des scrutins</span>
+            <div class="actions">
+                <button class="outline small" onclick="goToVote()">Retour au vote</button>
+            </div>
+        </div>
+
+        <!-- ===== Vue liste ===== -->
+        <div id="list-view" class="card">
+            <h1>Rapports des scrutins</h1>
+            <p style="text-align: center; margin-bottom: 1rem;">Sélectionnez un scrutin pour consulter son rapport.</p>
+
+            <input type="text" id="search-input" placeholder="Rechercher par numéro, titre ou date…" oninput="filterList()">
+
+            <div id="scrutins-list" style="margin-top: 1rem;">
+                <p class="no-results">Chargement…</p>
+            </div>
+        </div>
+
+        <!-- ===== Vue rapport (iframe hémicycle) ===== -->
+        <div id="report-view" class="hidden">
+            <div class="report-header">
+                <span class="title" id="report-title">…</span>
+                <button class="outline small" onclick="backToList()">Retour à la liste</button>
+            </div>
+            <iframe id="hemicycle-frame" src="./hemicycle.html"></iframe>
+        </div>
+
+    </div>
+    <div id="toast" class="toast"></div>
+
+    <script type="module">
+        // ============================================================
+        //  Imports Firebase
+        // ============================================================
+        import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+        import {
+            collection, doc, getDoc, getDocs, query, orderBy
+        } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+        import { auth, db } from "../config.js";
+
+        // ============================================================
+        //  Helpers UI
+        // ============================================================
+        const $ = (id) => document.getElementById(id);
+
+        function showToast(msg) {
+            const t = $("toast");
+            t.textContent = msg;
+            t.classList.add("show");
+            setTimeout(() => t.classList.remove("show"), 2500);
+        }
+        function showLoadingError(msg) {
+            $("loading-status").textContent = "Impossible de charger";
+            $("loading-error").textContent = msg;
+        }
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, c => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+            }[c]));
+        }
+        function formatDateLabel(iso) {
+            if (!iso) return "";
+            try {
+                const d = new Date(iso + "T00:00:00");
+                if (isNaN(d)) return iso;
+                const jours = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+                const mois = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+                return `Séance du ${jours[d.getDay()]} ${d.getDate()} ${mois[d.getMonth()]} ${d.getFullYear()}`;
+            } catch { return iso; }
+        }
+
+        // ============================================================
+        //  État global
+        // ============================================================
+        let allScrutins = [];        // liste complète des scrutins clos
+        let isConnected = false;     // pour masquer la nav si non connecté
+        let currentReport = null;    // rapport affiché
+        let iframeReady = false;
+        let pendingReportData = null;
+
+        // ============================================================
+        //  1) Détection de connexion (pour masquer / afficher la nav)
+        // ============================================================
+        onAuthStateChanged(auth, (user) => {
+            isConnected = !!user;
+            $("nav-bar").classList.toggle("hidden", !isConnected);
+        });
+
+        // ============================================================
+        //  2) Chargement initial des scrutins clos
+        // ============================================================
+        async function init() {
+            try {
+                const q = query(collection(db, "scrutins_clos"), orderBy("numero", "asc"));
+                const snap = await getDocs(q);
+                allScrutins = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+                // Masquer l'écran de chargement, montrer l'app
+                $("loading-screen").classList.add("hidden");
+                $("app-container").classList.remove("hidden");
+
+                // Vérifier si un paramètre ?scrutin=XXXX est présent
+                const params = new URLSearchParams(window.location.search);
+                const scrutinParam = params.get("scrutin");
+
+                if (scrutinParam) {
+                    openReport(scrutinParam.trim());
+                } else {
+                    renderList(allScrutins);
+                }
+            } catch (e) {
+                console.error(e);
+                showLoadingError("Erreur Firestore : " + e.message);
+            }
+        }
+
+        // ============================================================
+        //  3) Rendu de la liste
+        // ============================================================
+        function renderList(scrutins) {
+            const container = $("scrutins-list");
+            if (!scrutins.length) {
+                container.innerHTML = `<p class="no-results">Aucun scrutin clos à afficher.</p>`;
+                return;
+            }
+            container.innerHTML = "";
+            for (const s of scrutins) {
+                const el = document.createElement("div");
+                el.className = "scrutin-item";
+                el.onclick = () => openReport(s.id);
+                const label = formatDateLabel(s.dateFin);
+                const nbVotes = s.bulletins ? Object.keys(s.bulletins).length : 0;
+                el.innerHTML = `
+                    <div class="flex-between">
+                        <h3>${escapeHtml(s.question || "(Sans question)")}</h3>
+                        <span class="badge info">#${s.numero || s.id}</span>
+                    </div>
+                    <div class="meta">
+                        <span>${s.mode === "multiple" ? "Choix multiples" : "Simple (Pour / Abstention / Contre)"}</span>
+                        <span>${label ? "🗓 " + label : ""}</span>
+                        <span>🗳 ${nbVotes} votant${nbVotes > 1 ? "s" : ""}</span>
+                    </div>
+                `;
+                container.appendChild(el);
+            }
+        }
+
+        // Filtre la liste selon la recherche
+        function filterList() {
+            const term = $("search-input").value.trim().toLowerCase();
+            if (!term) { renderList(allScrutins); return; }
+
+            const filtered = allScrutins.filter(s => {
+                const hay = [
+                    s.numero || "",
+                    s.id || "",
+                    s.question || "",
+                    s.dateFin || "",
+                    formatDateLabel(s.dateFin) || ""
+                ].join(" ").toLowerCase();
+                return hay.includes(term);
+            });
+            renderList(filtered);
+        }
+
+        // ============================================================
+        //  4) Ouverture d'un rapport
+        // ============================================================
+        async function openReport(numero) {
+            // On cherche dans la liste déjà chargée
+            let scrutin = allScrutins.find(s => s.id === numero);
+            if (!scrutin) {
+                // Fallback : tentative de lecture directe (au cas où)
+                try {
+                    const snap = await getDoc(doc(db, "scrutins_clos", numero));
+                    if (!snap.exists()) {
+                        showToast("Scrutin introuvable.");
+                        backToList();
+                        return;
+                    }
+                    scrutin = { id: snap.id, ...snap.data() };
+                } catch (e) {
+                    console.error(e);
+                    showToast("Erreur lors du chargement du scrutin.");
+                    backToList();
+                    return;
+                }
+            }
+
+            currentReport = scrutin;
+
+            // Mettre à jour l'URL
+            const url = new URL(window.location.href);
+            url.searchParams.set("scrutin", numero);
+            history.replaceState({}, "", url);
+
+            // Basculer l'affichage
+            $("list-view").classList.add("hidden");
+            $("report-view").classList.remove("hidden");
+            $("report-title").textContent = `#${scrutin.numero || numero} — ${scrutin.question || "(Sans question)"}`;
+
+            // Convertir le scrutin au format attendu par hemicycle.html
+            const hemicycleData = convertToHemicycleData(scrutin);
+
+            // Charger l'iframe et lui envoyer les données
+            const iframe = $("hemicycle-frame");
+            iframeReady = false;
+            pendingReportData = hemicycleData;
+
+            // Attendre le signal "hemicycle_ready" ou charger à l'aveugle après un délai
+            iframe.src = "./hemicycle.html";
+
+            // Fallback : si l'iframe ne répond pas au bout de 2 secondes, on envoie quand même
+            setTimeout(() => {
+                if (!iframeReady && pendingReportData) {
+                    sendDataToIframe();
+                }
+            }, 2000);
+        }
+
+        // Envoi des données à l'iframe hémicycle
+        function sendDataToIframe() {
+            const iframe = $("hemicycle-frame");
+            if (!iframe.contentWindow || !pendingReportData) return;
+            iframe.contentWindow.postMessage(
+                { type: "hemicycle_data", data: pendingReportData },
+                "*"
+            );
+            iframeReady = true;
+        }
+
+        // Écoute du message "hemicycle_ready" envoyé par l'iframe
+        window.addEventListener("message", (event) => {
+            const msg = event.data;
+            if (!msg || typeof msg !== "object") return;
+            if (msg.type === "hemicycle_ready") {
+                sendDataToIframe();
+            }
+        });
+
+        // ============================================================
+        //  5) Conversion scrutin_clos → format hemicycle
+        // ============================================================
+        // hemicycle.html attend :
+        // {
+        //   numero, date, titre, pour, contre, abstention,
+        //   sieges: [{ prenom, nom, genre, circo, groupe, vote }]
+        // }
+        //
+        // Notre Firestore stocke dans scrutins_clos/{numero} :
+        // {
+        //   ... scrutin (question, mode, options, maxChoices, dateFin, ...),
+        //   bulletins: { "1": { choice/choices, siege, nom, etablissement, departement, votedAt, uid } },
+        //   closedAt, closedBy
+        // }
+        //
+        // On convertit les bulletins en liste de "sièges" pour l'hémicycle.
+        function convertToHemicycleData(scrutin) {
+            const mode = scrutin.mode || "simple";
+            const bulletins = scrutin.bulletins || {};
+            const sieges = [];
+
+            // 1) Compteurs simples (pour le camembert et la synthèse)
+            let pour = 0, contre = 0, abstention = 0;
+
+            // 2) On parcourt tous les sièges 1..600 pour inclure les absents
+            for (let i = 1; i <= 600; i++) {
+                const b = bulletins[String(i)];
+                const prenom = extractPrenom(b?.nom);
+                const nom = extractNom(b?.nom);
+
+                if (!b) {
+                    // Siège absent
+                    sieges.push({
+                        prenom: "",
+                        nom: "",
+                        genre: "M",
+                        circo: b?.etablissement || "",
+                        groupe: "",
+                        vote: "absent"
+                    });
+                    continue;
+                }
+
+                let vote = "absent";
+                if (mode === "simple") {
+                    if (b.choice === "Pour") { vote = "pour"; pour++; }
+                    else if (b.choice === "Contre") { vote = "contre"; contre++; }
+                    else if (b.choice === "Abstention") { vote = "abstention"; abstention++; }
+                } else {
+                    // Choix multiples : on marque "pour" si au moins un choix
+                    const choices = Array.isArray(b.choices) ? b.choices : [];
+                    if (choices.length > 0) { vote = "pour"; pour++; }
+                    else { vote = "abstention"; abstention++; }
+                }
+
+                sieges.push({
+                    prenom,
+                    nom,
+                    genre: b.sexe === "Madame" ? "F" : "M",
+                    circo: b.etablissement || "",
+                    groupe: b.departement || "",
+                    vote
+                });
+            }
+
+            return {
+                numero: scrutin.numero || scrutin.id,
+                date: scrutin.dateFin || "",
+                titre: scrutin.question || "",
+                pour,
+                contre,
+                abstention,
+                sieges
+            };
+        }
+
+        // "DUPONT Jean" → prénom = "Jean", nom = "DUPONT"
+        // Si un seul mot, on met tout dans nom
+        function extractPrenom(fullName) {
+            if (!fullName) return "";
+            const parts = String(fullName).trim().split(/\s+/);
+            if (parts.length <= 1) return "";
+            return parts.slice(1).join(" ");
+        }
+        function extractNom(fullName) {
+            if (!fullName) return "";
+            const parts = String(fullName).trim().split(/\s+/);
+            return parts[0] || "";
+        }
+
+        // ============================================================
+        //  6) Navigation
+        // ============================================================
+        function backToList() {
+            currentReport = null;
+            pendingReportData = null;
+
+            const url = new URL(window.location.href);
+            url.searchParams.delete("scrutin");
+            history.replaceState({}, "", url);
+
+            $("report-view").classList.add("hidden");
+            $("list-view").classList.remove("hidden");
+            $("search-input").value = "";
+            renderList(allScrutins);
+        }
+
+        function goToVote() {
+            window.location.href = "../index.html";
+        }
+
+        // Exposition au scope global pour les onclick
+        window.backToList = backToList;
+        window.goToVote = goToVote;
+        window.filterList = filterList;
+
+        // Démarrage
+        init();
+    </script>
+</body>
+</html>
