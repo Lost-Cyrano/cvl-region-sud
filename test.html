@@ -19,8 +19,7 @@
         .info { font-size: 0.85rem; color: var(--text-light); margin-top: 0.5rem; }
         .empty-state { text-align: center; color: var(--text-light); padding: 3rem 1rem; }
         .empty-state p { margin-bottom: 0.5rem; }
-        .loading { text-align: center; padding: 2rem; color: var(--text-light); }
-        .spinner { display: inline-block; width: 24px; height: 24px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; vertical-align: middle; margin-right: 0.5rem; }
+        .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; vertical-align: middle; margin-right: 0.35rem; }
         @keyframes spin { to { transform: rotate(360deg); } }
         .toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--text); color: white; padding: 0.75rem 1.5rem; border-radius: 8px; font-size: 0.9rem; z-index: 1000; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
         .toast.show { opacity: 1; }
@@ -63,6 +62,10 @@
         const select = $("scrutin-select");
 
         let allScrutins = [];
+        let iframeReady = false;
+        let pendingData = null;
+        let iframeLoadedOnce = false;
+        let readyTimeout = null;
 
         function showToast(msg) {
             const t = $("toast");
@@ -86,14 +89,6 @@
                 const mois = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
                 return `Séance du ${jours[d.getDay()]} ${d.getDate()} ${mois[d.getMonth()]} ${d.getFullYear()}`;
             } catch { return iso; }
-        }
-
-        // Encodage base64 compatible UTF-8 (gère les accents)
-        function base64Encode(str) {
-            const bytes = new TextEncoder().encode(str);
-            let bin = "";
-            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-            return btoa(bin);
         }
 
         // ============================================================
@@ -141,7 +136,6 @@
                 return `<option value="${escapeHtml(s.id)}">#${escapeHtml(s.numero || s.id)} — ${escapeHtml((s.question || "").slice(0, 60))}${badge}</option>`;
             }).join("");
 
-            // Présélection depuis ?scrutin=XXXX
             const params = new URLSearchParams(window.location.search);
             const pre = params.get("scrutin");
             if (pre && allScrutins.some(s => s.id === pre)) {
@@ -151,7 +145,31 @@
         }
 
         // ============================================================
-        //  Sélection d'un scrutin → chargement + ouverture de l'iframe
+        //  Écoute des messages de l'iframe
+        // ============================================================
+        window.addEventListener("message", (event) => {
+            const msg = event.data;
+            if (!msg || typeof msg !== "object") return;
+            if (msg.type === "hemicycle_ready") {
+                iframeReady = true;
+                clearTimeout(readyTimeout);
+                // Si on a des données en attente, on les envoie maintenant
+                if (pendingData) sendToIframe(pendingData);
+            }
+        });
+
+        // Envoi des données à l'iframe (une fois qu'elle est prête)
+        function sendToIframe(data) {
+            if (!iframe.contentWindow) return;
+            iframe.contentWindow.postMessage(
+                { type: "hemicycle_data", data: data },
+                "*"
+            );
+            pendingData = null;
+        }
+
+        // ============================================================
+        //  Sélection d'un scrutin
         // ============================================================
         async function onSelectChange() {
             const val = select.value;
@@ -165,31 +183,48 @@
             const scrutin = allScrutins.find(s => s.id === val);
             if (!scrutin) return;
 
-            // URL : conserve le scrutin sélectionné
+            // URL parent : conserve le scrutin sélectionné
             const url = new URL(window.location.href);
             url.searchParams.set("scrutin", val);
             history.replaceState({}, "", url);
 
             const dateLabel = formatDateLabel(scrutin.dateFin);
             const statut = scrutin.source === "scrutins" ? "ouvert" : "clos";
-            info.innerHTML = `Scrutin <strong>#${escapeHtml(scrutin.numero || scrutin.id)}</strong> (${statut})${dateLabel ? " — " + escapeHtml(dateLabel) : ""} — <span class="spinner"></span>Chargement du rapport…`;
+            info.innerHTML = `Scrutin <strong>#${escapeHtml(scrutin.numero || scrutin.id)}</strong> (${statut})${dateLabel ? " — " + escapeHtml(dateLabel) : ""} — <span class="spinner"></span>Chargement…`;
 
-            // Afficher la zone iframe, masquer l'état vide
+            // Afficher la zone iframe
             emptyState.style.display = "none";
             iframeWrap.style.display = "block";
 
             try {
                 const hemicycleData = await convertScrutin(scrutin);
 
-                // Encodage en base64 pour passer dans l'URL de l'iframe
-                const jsonStr = JSON.stringify(hemicycleData);
-                const encoded = encodeURIComponent(base64Encode(jsonStr));
-
-                // Construire l'URL de l'iframe avec ?data=...
-                const iframeUrl = `./scrutin/hemicycle.html?data=${encoded}`;
-                iframe.src = iframeUrl;
-
                 info.innerHTML = `Scrutin <strong>#${escapeHtml(scrutin.numero || scrutin.id)}</strong> (${statut})${dateLabel ? " — " + escapeHtml(dateLabel) : ""}`;
+
+                // 1) Charger l'iframe si ce n'est pas déjà fait
+                if (!iframeLoadedOnce) {
+                    iframeReady = false;
+                    pendingData = hemicycleData;
+                    readyTimeout = setTimeout(() => {
+                        // Secours : si l'iframe n'a pas envoyé "ready" au bout de 4s,
+                        // on tente d'envoyer quand même (au cas où le listener
+                        // aurait été raté pour une raison quelconque)
+                        if (!iframeReady && pendingData) {
+                            console.warn("Timeout hemicycle_ready — envoi forcé");
+                            iframeReady = true;
+                            sendToIframe(pendingData);
+                        }
+                    }, 4000);
+                    iframe.src = "./scrutin/hemicycle.html";
+                    iframeLoadedOnce = true;
+                } else {
+                    // 2) Iframe déjà chargée → envoi direct (ou attente si pas encore prête)
+                    if (iframeReady) {
+                        sendToIframe(hemicycleData);
+                    } else {
+                        pendingData = hemicycleData;
+                    }
+                }
             } catch (e) {
                 console.error(e);
                 info.textContent = "Erreur : " + e.message;
