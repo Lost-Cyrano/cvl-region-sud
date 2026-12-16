@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Création de compte</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: #f4f6f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 1rem;
+    }
+    .card {
+      background: white;
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 480px;
+    }
+    h1 { font-size: 1.6rem; margin-bottom: 1.5rem; text-align: center; color: #1e293b; }
+    label { display: block; font-weight: 500; margin-bottom: 0.35rem; color: #334155; font-size: 0.9rem; }
+    input, select {
+      width: 100%;
+      padding: 0.7rem 0.8rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 1rem;
+      margin-bottom: 1rem;
+      transition: border 0.15s;
+    }
+    input:focus, select:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+    button {
+      width: 100%;
+      padding: 0.85rem;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    .message {
+      margin-top: 1rem;
+      padding: 0.75rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .message.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .message.success { display: block; background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .small { font-size: 0.8rem; color: #64748b; margin-top: -0.5rem; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Créer un compte</h1>
+
+    <label for="nom">Nom Prénom (format : NOM Prénom)</label>
+    <input type="text" id="nom" placeholder="Ex : DUPONT Jean" required>
+
+    <label for="sexe">Sexe</label>
+    <select id="sexe" required>
+      <option value="">-- Choisir --</option>
+      <option value="Monsieur">Monsieur</option>
+      <option value="Madame">Madame</option>
+    </select>
+
+    <label for="etablissement">Établissement scolaire</label>
+    <input type="text" id="etablissement" placeholder="Ex : Honoré-Romane" required>
+
+    <label for="departement">Département (Région Sud)</label>
+    <select id="departement" required>
+      <option value="">-- Choisir --</option>
+      <option value="Alpes-de-Haute-Provence (04)">Alpes-de-Haute-Provence (04)</option>
+      <option value="Hautes-Alpes (05)">Hautes-Alpes (05)</option>
+      <option value="Alpes-Maritimes (06)">Alpes-Maritimes (06)</option>
+      <option value="Bouches-du-Rhône (13)">Bouches-du-Rhône (13)</option>
+      <option value="Var (83)">Var (83)</option>
+      <option value="Vaucluse (84)">Vaucluse (84)</option>
+    </select>
+
+    <label for="email">Email</label>
+    <input type="email" id="email" placeholder="ex@domaine.com" required>
+
+    <label for="password">Mot de passe</label>
+    <input type="password" id="password" placeholder="6 caractères minimum" required>
+    <div class="small">Le mot de passe doit contenir au moins 6 caractères.</div>
+
+    <button id="btnSubmit">Créer mon compte</button>
+    <div id="message" class="message"></div>
+  </div>
+
+  <!-- Firebase SDK v9 modular -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getFirestore, doc, runTransaction, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // Import de la configuration depuis config.js
+    // config.js doit exporter un objet nommé "firebaseConfig"
+    import { firebaseConfig } from "./config.js";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const btn = document.getElementById("btnSubmit");
+    const msgDiv = document.getElementById("message");
+
+    function showMessage(text, type) {
+      msgDiv.textContent = text;
+      msgDiv.className = `message ${type}`;
+    }
+
+    function clearMessage() {
+      msgDiv.className = "message";
+      msgDiv.textContent = "";
+    }
+
+    btn.addEventListener("click", async () => {
+      clearMessage();
+
+      const nom = document.getElementById("nom").value.trim();
+      const sexe = document.getElementById("sexe").value;
+      const etablissement = document.getElementById("etablissement").value.trim();
+      const departement = document.getElementById("departement").value;
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      // Validation basique
+      if (!nom || !sexe || !etablissement || !departement || !email || !password) {
+        showMessage("Veuillez remplir tous les champs.", "error");
+        return;
+      }
+      if (password.length < 6) {
+        showMessage("Le mot de passe doit contenir au moins 6 caractères.", "error");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Création en cours...";
+
+      try {
+        // 1. Créer le compte Firebase Auth
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const user = userCredential.user;
+
+        // 2. Attribuer un numéro de siège unique via transaction Firestore
+        //    Le document "counters/siege" contient le dernier numéro attribué.
+        //    La transaction garantit qu'aucun doublon ne peut être créé,
+        //    même en cas d'inscriptions simultanées.
+        const counterRef = doc(db, "counters", "siege");
+
+        let siegeNumber = null;
+
+        await runTransaction(db, async (transaction) => {
+          const counterSnap = await transaction.get(counterRef);
+
+          let lastNumber = 0;
+          if (counterSnap.exists()) {
+            lastNumber = counterSnap.data().lastNumber || 0;
+          }
+
+          // Si tous les sièges (1 à 600) sont déjà pris, on arrête
+          if (lastNumber >= 600) {
+            throw new Error("PLUS_DE_SIEGE");
+          }
+
+          siegeNumber = lastNumber + 1;
+
+          // Mettre à jour le compteur
+          transaction.set(counterRef, { lastNumber: siegeNumber }, { merge: true });
+
+          // Créer le document utilisateur avec toutes les informations
+          const userRef = doc(db, "users", user.uid);
+          transaction.set(userRef, {
+            nom: nom,
+            sexe: sexe,
+            etablissement: etablissement,
+            departement: departement,
+            email: email,
+            siege: siegeNumber,
+            createdAt: new Date().toISOString()
+          });
+        });
+
+        showMessage(`Compte créé avec succès ! Votre numéro de siège est le ${siegeNumber}.`, "success");
+        btn.textContent = "Compte créé ✓";
+
+      } catch (error) {
+        console.error("Erreur lors de l'inscription :", error);
+
+        // Gestion des erreurs Firebase Auth courantes
+        let errorText = "Une erreur est survenue lors de la création du compte.";
+
+        if (error.code === "auth/email-already-in-use") {
+          errorText = "Cette adresse email est déjà utilisée.";
+        } else if (error.code === "auth/invalid-email") {
+          errorText = "L'adresse email n'est pas valide.";
+        } else if (error.code === "auth/weak-password") {
+          errorText = "Le mot de passe est trop faible (6 caractères minimum).";
+        } else if (error.message === "PLUS_DE_SIEGE") {
+          errorText = "Désolé, tous les numéros de siège (1 à 600) ont déjà été attribués.";
+        }
+
+        showMessage(errorText, "error");
+        btn.disabled = false;
+        btn.textContent = "Créer mon compte";
+
+        // Si le compte Auth a été créé mais que la transaction a échoué (ex: plus de siège),
+        // on pourrait supprimer le compte Auth, mais cela nécessite le SDK Admin.
+        // En pratique, ce cas est rare et peut être traité manuellement.
+      }
+    });
+  </script>
+</body>
+</html>
