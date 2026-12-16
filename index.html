@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Vote - Scrutins</title>
     <style>
-        :root { --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --text-light: #64748b; --border: #e2e8f0; --success: #10b981; --danger: #ef4444; --warning: #f59e0b; }
+        :root { --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --text-light: #64748b; --border: #e2e8f0; --success: #10b981; --danger: #ef4444; --warning: #f59e0b; --pour: #2563eb; --abstention: #ffffff; --contre: #dc2626; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
         body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 1rem; }
         .container { width: 100%; max-width: 800px; display: flex; flex-direction: column; gap: 1rem; }
+        .container.wide { max-width: 1000px; }
         .card { background: var(--card); border-radius: 12px; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid var(--border); }
         h1 { font-size: 1.5rem; margin-bottom: 1rem; text-align: center; }
         h2 { font-size: 1.2rem; margin-bottom: 0.75rem; }
@@ -51,11 +52,40 @@
         .scrutin-item:hover { border-color: var(--primary); box-shadow: 0 2px 8px rgba(37,99,235,0.1); }
         .scrutin-item h3 { color: var(--text); margin-bottom: 0.4rem; }
         .scrutin-item .meta { font-size: 0.8rem; color: var(--text-light); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
-        .option-box { display: flex; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem; border: 2px solid var(--border); border-radius: 10px; margin-bottom: 0.6rem; cursor: pointer; transition: all 0.15s; background: var(--card); }
-        .option-box:hover { border-color: var(--primary); }
-        .option-box.selected { border-color: var(--primary); background: #eff6ff; }
-        .option-box input { width: auto; margin: 0; }
-        .option-box span { flex: 1; font-weight: 500; }
+
+        /* ===== NOUVEAU VISUEL DE VOTE (style page 1) ===== */
+        .question { font-size: 1.15rem; font-weight: 600; color: var(--text); margin-bottom: 1rem; text-align: left; line-height: 1.4; }
+        .siege-badge { display: inline-block; background: var(--primary); color: white; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600; margin-bottom: 1rem; }
+        .vote-row { display: flex; gap: 0.75rem; margin-top: 1rem; }
+        .vote-btn { flex: 1; padding: 2rem 1rem; border-radius: 16px; font-size: 1.2rem; font-weight: 700; border: 3px solid transparent; cursor: pointer; transition: all 0.15s; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 140px; color: white; width: auto; margin: 0; }
+        .vote-btn:active { transform: scale(0.97); }
+        .vote-btn.pour { background: var(--pour); }
+        .vote-btn.abstention { background: var(--abstention); color: var(--text); border-color: var(--border); }
+        .vote-btn.contre { background: var(--contre); }
+        .vote-btn .vote-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+        .vote-btn.selected { outline: 4px solid #1e293b; outline-offset: 2px; }
+        @media (max-width: 500px) { .vote-btn { padding: 1.5rem 0.5rem; min-height: 120px; font-size: 1rem; } .vote-btn .vote-icon { font-size: 1.5rem; } }
+        @media (max-height: 500px) and (orientation: landscape) { body { padding: 0.5rem; } .card { padding: 1rem; } .vote-btn { min-height: 90px; padding: 1rem 0.5rem; } .question { font-size: 1rem; } }
+
+        /* Options pour le mode "choix multiples" (cartes) */
+        .option { display: flex; align-items: center; padding: 1rem; border: 2px solid var(--border); border-radius: 12px; margin-bottom: 0.6rem; cursor: pointer; transition: all 0.15s; text-align: left; background: var(--card); }
+        .option:active { transform: scale(0.98); }
+        .option.selected { border-color: var(--primary); background: #eff6ff; }
+        .option.dimmed { opacity: 0.35; cursor: not-allowed; }
+        .option-check { width: 22px; height: 22px; border: 2px solid var(--border); border-radius: 50%; margin-right: 0.75rem; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+        .option.selected .option-check { border-color: var(--primary); background: var(--primary); }
+        .option.selected .option-check::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: white; }
+        .option.multiple .option-check { border-radius: 6px; }
+        .option.multiple.selected .option-check { border-radius: 6px; }
+        .option.multiple.selected .option-check::after { content: '✓'; color: white; font-size: 14px; font-weight: bold; background: none; width: auto; height: auto; }
+        .option-text { flex: 1; font-weight: 500; color: var(--text); }
+        .info-box { background: var(--bg); border-radius: 10px; padding: 0.75rem; margin-bottom: 1rem; font-size: 0.85rem; color: var(--text-light); }
+        .info-box strong { color: var(--text); }
+        .validate-row { display: flex; gap: 0.5rem; margin-top: 1rem; }
+        .validate-row button { margin-top: 0; }
+        .btn-blank { background: var(--bg); color: var(--text); border: 2px solid var(--border); }
+        .btn-blank:hover:not(:disabled) { background: var(--border); }
+
         #verify-screen { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; padding: 1rem; text-align: center; }
         #verify-screen .v-spinner { width: 48px; height: 48px; border: 4px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: vspin 1s linear infinite; margin-bottom: 1rem; }
         @keyframes vspin { to { transform: rotate(360deg); } }
@@ -104,19 +134,19 @@
             </div>
         </div>
 
-        <!-- ===== Section vote en cours ===== -->
+        <!-- ===== Section vote en cours (nouveau visuel) ===== -->
         <div id="vote-section" class="card hidden">
             <div class="flex-between" style="margin-bottom: 1rem;">
-                <h2 style="margin: 0;">Vote <span id="vote-numero-badge" class="badge info"></span></h2>
+                <span class="siege-badge" id="vote-numero-badge">#----</span>
                 <button class="outline" onclick="backToList()" style="width: auto; padding: 0.4rem 0.75rem; font-size: 0.8rem;">Retour</button>
             </div>
-            <p id="vote-question" style="font-weight: 600; font-size: 1.05rem; margin-bottom: 0.5rem;"></p>
+            <p class="question" id="vote-question"></p>
             <p id="vote-datefin" style="font-size: 0.85rem; margin-bottom: 1rem;"></p>
 
             <div id="vote-form"></div>
 
-            <button id="btn-submit-vote" class="success" onclick="submitVote()" style="margin-top: 1rem;">Enregistrer mon vote</button>
-            <p style="font-size: 0.8rem; color: var(--text-light); margin-top: 0.75rem; text-align: center;">⚠️ Une fois enregistré, votre vote ne peut plus être modifié.</p>
+            <button id="btn-submit-vote" class="success hidden" onclick="submitVote()" style="margin-top: 1rem;">Enregistrer mon vote</button>
+            <p id="vote-warning" style="font-size: 0.8rem; color: var(--text-light); margin-top: 0.75rem; text-align: center;" class="hidden">⚠️ Une fois enregistré, votre vote ne peut plus être modifié.</p>
         </div>
 
         <!-- ===== Section bulletin déjà voté ===== -->
@@ -131,21 +161,14 @@
     <div id="toast" class="toast"></div>
 
     <script type="module">
-        // ============================================================
-        //  Imports Firebase — Auth, Firestore
-        // ============================================================
         import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
         import {
             collection, doc, getDoc, getDocs, onSnapshot,
             query, orderBy, serverTimestamp, runTransaction
         } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-        // ✅ On réutilise config.js (déjà initialisé là-bas)
         import { auth, db } from "./config.js";
 
-        // ============================================================
-        //  Helpers UI
-        // ============================================================
         const $ = (id) => document.getElementById(id);
         const verifyScreen = $("verify-screen");
         const verifyStatus = $("verify-status");
@@ -164,16 +187,14 @@
             verifyError.textContent = msg;
         }
 
-        // ============================================================
-        //  État global
-        // ============================================================
-        let currentUser = null;      // firebase User
-        let currentProfile = null;   // { nom, siege, ... }
-        let currentScrutin = null;   // scrutin en cours d'affichage
+        let currentUser = null;
+        let currentProfile = null;
+        let currentScrutin = null;
         let unsubScrutinsList = null;
+        let selectedMultiple = [];
 
         // ============================================================
-        //  1) Authentification : redirection vers login si non connecté
+        //  1) Authentification
         // ============================================================
         onAuthStateChanged(auth, async (user) => {
             if (!user) {
@@ -206,13 +227,9 @@
             $("user-name-display").textContent = currentProfile.nom || user.email;
             $("user-siege-display").textContent = `Siège n°${String(currentProfile.siege).padStart(3, "0")} · ${currentProfile.etablissement || ""}`;
 
-            // 2) Transfert automatique des scrutins expirés (par n'importe quel votant)
             await transferExpiredScrutins();
-
-            // 3) Écoute de la liste des scrutins ouverts
             startScrutinsListener();
 
-            // 4) Ouverture directe si ?scrutin=XXXX est passé dans l'URL
             const params = new URLSearchParams(window.location.search);
             const scrutinParam = params.get("scrutin");
             if (scrutinParam) {
@@ -222,9 +239,6 @@
 
         // ============================================================
         //  2) Transfert automatique des scrutins expirés
-        //     scrutins (ouvert) → scrutins_clos (rapport public)
-        //     Déclenché par n'importe quel votant à l'ouverture de la page.
-        //     On copie le scrutin + la liste brute des bulletins, sans calcul.
         // ============================================================
         function todayISO() {
             const d = new Date();
@@ -242,30 +256,28 @@
                 for (const docSnap of openSnap.docs) {
                     const data = docSnap.data();
                     if (!data.dateFin) continue;
-                    if (data.dateFin >= today) continue; // pas encore expiré
+                    if (data.dateFin >= today) continue;
 
                     const numero = docSnap.id;
                     const openRef = doc(db, "scrutins", numero);
                     const closedRef = doc(db, "scrutins_clos", numero);
 
                     try {
-                        // 1) Récupérer tous les bulletins tels quels
                         const bulletinsSnap = await getDocs(
                             collection(db, "votes", numero, "bulletins")
                         );
                         const bulletins = {};
                         bulletinsSnap.forEach(d => {
-                            bulletins[d.id] = d.data(); // clé = siège
+                            bulletins[d.id] = d.data();
                         });
 
-                        // 2) Transaction : écrire le rapport + supprimer le scrutin ouvert
                         await runTransaction(db, async (tx) => {
                             const freshOpen = await tx.get(openRef);
-                            if (!freshOpen.exists()) return; // déjà transféré
+                            if (!freshOpen.exists()) return;
 
                             tx.set(closedRef, {
                                 ...freshOpen.data(),
-                                bulletins,           // liste brute, clé = siège
+                                bulletins,
                                 closedAt: serverTimestamp(),
                                 closedBy: currentUser.uid
                             });
@@ -273,8 +285,6 @@
                             tx.delete(openRef);
                         });
 
-                        // 3) Supprimer les bulletins sous /votes/{numero}
-                        //    (hors transaction : sous-collection, un par un)
                         for (const bDoc of bulletinsSnap.docs) {
                             try {
                                 const { deleteDoc } = await import("https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js");
@@ -341,7 +351,6 @@
             }[c]));
         }
 
-        // Transforme "2026-12-16" en "Séance du mercredi 16 décembre 2026"
         function formatDateLabel(iso) {
             if (!iso) return "";
             try {
@@ -365,7 +374,6 @@
             }
             currentScrutin = { id: snap.id, ...snap.data() };
 
-            // Mise à jour de l'URL sans recharger
             const url = new URL(window.location.href);
             url.searchParams.set("scrutin", numero);
             history.replaceState({}, "", url);
@@ -380,7 +388,6 @@
                 ? formatDateLabel(currentScrutin.dateFin)
                 : "";
 
-            // Vérifier si ce siège a déjà voté
             const bulletinRef = doc(db, "votes", numero, "bulletins", String(currentProfile.siege));
             const bulletinSnap = await getDoc(bulletinRef);
 
@@ -392,80 +399,132 @@
             renderVoteForm(currentScrutin);
         }
 
+        // ============================================================
+        //  Nouveau visuel de vote
+        // ============================================================
         function renderVoteForm(scrutin) {
             const form = $("vote-form");
             form.innerHTML = "";
+            selectedMultiple = [];
+
+            // Masquer le bouton "Enregistrer" et l'avertissement par défaut
+            $("btn-submit-vote").classList.add("hidden");
+            $("vote-warning").classList.add("hidden");
 
             if (scrutin.mode === "simple") {
-                for (const opt of ["Pour", "Abstention", "Contre"]) {
-                    const box = document.createElement("label");
-                    box.className = "option-box";
-                    box.innerHTML = `
-                        <input type="radio" name="simple-choice" value="${opt}">
-                        <span>${opt}</span>
-                    `;
-                    box.querySelector("input").addEventListener("change", () => {
-                        form.querySelectorAll(".option-box").forEach(b => b.classList.remove("selected"));
-                        box.classList.add("selected");
+                // 3 grands boutons de vote côte à côte
+                form.innerHTML = `
+                    <div class="vote-row">
+                        <button type="button" class="vote-btn pour" data-choice="Pour">
+                            <span class="vote-icon">✓</span><span>Pour</span>
+                        </button>
+                        <button type="button" class="vote-btn abstention" data-choice="Abstention">
+                            <span class="vote-icon">○</span><span>Abstention</span>
+                        </button>
+                        <button type="button" class="vote-btn contre" data-choice="Contre">
+                            <span class="vote-icon">✗</span><span>Contre</span>
+                        </button>
+                    </div>
+                `;
+                form.querySelectorAll(".vote-btn").forEach(btn => {
+                    btn.addEventListener("click", () => {
+                        form.querySelectorAll(".vote-btn").forEach(b => b.classList.remove("selected"));
+                        btn.classList.add("selected");
+                        // Soumission immédiate (comme la page 1)
+                        sendSimpleVote(btn.dataset.choice);
                     });
-                    form.appendChild(box);
-                }
+                });
             } else {
+                // Mode choix multiples : cartes d'options + bouton valider
                 const max = scrutin.maxChoices || 1;
-                form.innerHTML = `<p style="font-size:0.85rem; margin-bottom:0.75rem;">Vous pouvez choisir jusqu'à <strong>${max}</strong> option${max > 1 ? "s" : ""}.</p>`;
-                for (const opt of (scrutin.options || [])) {
-                    const box = document.createElement("label");
-                    box.className = "option-box";
-                    box.innerHTML = `
-                        <input type="${max > 1 ? "checkbox" : "radio"}" name="multi-choice" value="${escapeHtml(opt)}">
-                        <span>${escapeHtml(opt)}</span>
-                    `;
-                    box.querySelector("input").addEventListener("change", () => {
-                        const checked = form.querySelectorAll('input[name="multi-choice"]:checked');
-                        if (max > 1 && checked.length > max) {
-                            box.querySelector("input").checked = false;
-                            showToast(`Vous ne pouvez choisir que ${max} options maximum.`);
-                            return;
-                        }
-                        form.querySelectorAll(".option-box").forEach(b => {
-                            const inp = b.querySelector("input");
-                            b.classList.toggle("selected", inp.checked);
-                        });
-                    });
-                    form.appendChild(box);
-                }
+                const info = document.createElement("div");
+                info.className = "info-box";
+                info.innerHTML = `Sélectionnez jusqu'à <strong id="max-choices-display">${max}</strong> option(s). <span id="selected-count-display">0</span> sélectionnée(s).`;
+                form.appendChild(info);
+
+                const optionsContainer = document.createElement("div");
+                optionsContainer.id = "options-container";
+                form.appendChild(optionsContainer);
+
+                (scrutin.options || []).forEach((opt, index) => {
+                    const div = document.createElement("div");
+                    div.className = "option multiple";
+                    div.dataset.index = index;
+                    div.innerHTML = `<div class="option-check"></div><div class="option-text">${escapeHtml(opt)}</div>`;
+                    div.addEventListener("click", () => toggleMultiple(index, div, max));
+                    optionsContainer.appendChild(div);
+                });
+
+                const validateRow = document.createElement("div");
+                validateRow.className = "validate-row";
+                validateRow.innerHTML = `
+                    <button type="button" class="btn-blank" id="btn-blank">Vote blanc / Abstention</button>
+                    <button type="button" class="success" id="btn-submit-multiple">Valider</button>
+                `;
+                form.appendChild(validateRow);
+
+                $("btn-blank").addEventListener("click", () => sendMultipleVote([], true));
+                $("btn-submit-multiple").addEventListener("click", () => {
+                    if (!selectedMultiple.length) {
+                        showToast("Veuillez sélectionner au moins une option.");
+                        return;
+                    }
+                    sendMultipleVote(selectedMultiple, false);
+                });
             }
         }
 
-        // ============================================================
-        //  5) Soumission du vote
-        // ============================================================
-        async function submitVote() {
-            if (!currentScrutin || !currentProfile) return;
-
-            const form = $("vote-form");
-            let payload = null;
-
-            if (currentScrutin.mode === "simple") {
-                const checked = form.querySelector('input[name="simple-choice"]:checked');
-                if (!checked) {
-                    showToast("Veuillez sélectionner une option.");
-                    return;
-                }
-                payload = { choice: checked.value };
+        function toggleMultiple(index, element, max) {
+            if (element.classList.contains("dimmed")) return;
+            const pos = selectedMultiple.indexOf(index);
+            if (pos > -1) {
+                selectedMultiple.splice(pos, 1);
+                element.classList.remove("selected");
             } else {
-                const checked = [...form.querySelectorAll('input[name="multi-choice"]:checked')];
-                if (!checked.length) {
-                    showToast("Veuillez sélectionner au moins une option.");
-                    return;
+                if (selectedMultiple.length >= max) {
+                    const firstIdx = selectedMultiple.shift();
+                    document.querySelectorAll("#options-container .option").forEach(el => {
+                        if (parseInt(el.dataset.index) === firstIdx) el.classList.remove("selected");
+                    });
                 }
-                payload = { choices: checked.map(i => i.value) };
+                selectedMultiple.push(index);
+                element.classList.add("selected");
             }
+            updateMultipleUI(max);
+        }
 
-            if (!confirm("Confirmez-vous votre vote ? Il ne pourra plus être modifié.")) return;
+        function updateMultipleUI(max) {
+            const countEl = $("selected-count-display");
+            if (countEl) countEl.textContent = selectedMultiple.length;
+            document.querySelectorAll("#options-container .option").forEach(el => {
+                const idx = parseInt(el.dataset.index);
+                const isSelected = selectedMultiple.includes(idx);
+                if (selectedMultiple.length >= max && !isSelected) el.classList.add("dimmed");
+                else el.classList.remove("dimmed");
+            });
+        }
 
-            $("btn-submit-vote").disabled = true;
+        // ============================================================
+        //  Soumission du vote
+        // ============================================================
+        async function sendSimpleVote(choice) {
+            if (!currentScrutin || !currentProfile) return;
+            if (!confirm(`Confirmez-vous votre vote « ${choice} » ? Il ne pourra plus être modifié.`)) return;
+            await persistVote({ choice });
+        }
 
+        async function sendMultipleVote(indices, blank) {
+            if (!currentScrutin || !currentProfile) return;
+            const choices = indices.map(i => (currentScrutin.options || [])[i]);
+            const msg = blank
+                ? "Confirmez-vous votre vote blanc / abstention ? Il ne pourra plus être modifié."
+                : `Confirmez-vous votre vote (${choices.join(", ")}) ? Il ne pourra plus être modifié.`;
+            if (!confirm(msg)) return;
+            await persistVote({ choices });
+        }
+
+        // Fonction commune d'enregistrement
+        async function persistVote(payload) {
             try {
                 const numero = currentScrutin.id;
                 const bulletinRef = doc(db, "votes", numero, "bulletins", String(currentProfile.siege));
@@ -497,13 +556,15 @@
                 } else {
                     console.error(e);
                     showToast("Erreur lors de l'enregistrement : " + e.message);
-                    $("btn-submit-vote").disabled = false;
                 }
             }
         }
 
+        // (conservée pour compatibilité avec les onclick éventuels)
+        async function submitVote() { /* plus utilisé */ }
+
         // ============================================================
-        //  6) Affichage du bulletin déjà voté
+        //  Affichage du bulletin déjà voté
         // ============================================================
         function showVotedRecap(scrutin, bulletin) {
             $("vote-section").classList.add("hidden");
@@ -518,11 +579,11 @@
             </div>`);
 
             if (scrutin.mode === "simple") {
-                rows.push(`<div class="option-box selected"><span>✓ ${escapeHtml(bulletin.choice || "(vide)")}</span></div>`);
+                rows.push(`<div class="option selected" style="pointer-events:none;"><div class="option-check"></div><div class="option-text">✓ ${escapeHtml(bulletin.choice || "(vide)")}</div></div>`);
             } else {
                 rows.push(`<p style="font-weight:600; margin-bottom:0.5rem;">Vos choix :</p>`);
                 for (const c of (bulletin.choices || [])) {
-                    rows.push(`<div class="option-box selected"><span>✓ ${escapeHtml(c)}</span></div>`);
+                    rows.push(`<div class="option selected" style="pointer-events:none;"><div class="option-check"></div><div class="option-text">✓ ${escapeHtml(c)}</div></div>`);
                 }
             }
 
@@ -535,10 +596,11 @@
         }
 
         // ============================================================
-        //  7) Navigation
+        //  Navigation
         // ============================================================
         function backToList() {
             currentScrutin = null;
+            selectedMultiple = [];
 
             const url = new URL(window.location.href);
             url.searchParams.delete("scrutin");
@@ -565,7 +627,6 @@
             }
         }
 
-        // Exposition au scope global pour les onclick
         window.backToList = backToList;
         window.switchTab = switchTab;
         window.logout = logout;
