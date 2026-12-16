@@ -100,19 +100,11 @@
     <div id="message" class="message"></div>
   </div>
 
-  <!-- Firebase SDK v9 modular -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getAuth, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-    import { getFirestore, doc, runTransaction, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-
-    // Import de la configuration depuis config.js
-    // config.js doit exporter un objet nommé "firebaseConfig"
-    import { firebaseConfig } from "./config.js";
-
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
+    // Auth et Firestore sont déjà initialisés dans config.js
+    import { createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import { doc, runTransaction } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+    import { auth, db } from "./config.js";
 
     const btn = document.getElementById("btnSubmit");
     const msgDiv = document.getElementById("message");
@@ -160,7 +152,6 @@
         //    La transaction garantit qu'aucun doublon ne peut être créé,
         //    même en cas d'inscriptions simultanées.
         const counterRef = doc(db, "counters", "siege");
-
         let siegeNumber = null;
 
         await runTransaction(db, async (transaction) => {
@@ -200,7 +191,6 @@
       } catch (error) {
         console.error("Erreur lors de l'inscription :", error);
 
-        // Gestion des erreurs Firebase Auth courantes
         let errorText = "Une erreur est survenue lors de la création du compte.";
 
         if (error.code === "auth/email-already-in-use") {
@@ -216,10 +206,6 @@
         showMessage(errorText, "error");
         btn.disabled = false;
         btn.textContent = "Créer mon compte";
-
-        // Si le compte Auth a été créé mais que la transaction a échoué (ex: plus de siège),
-        // on pourrait supprimer le compte Auth, mais cela nécessite le SDK Admin.
-        // En pratique, ce cas est rare et peut être traité manuellement.
       }
     });
   </script>
