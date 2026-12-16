@@ -1,72 +1,12 @@
-// export.js - Logique d'exportation PDF
-
-document.addEventListener('DOMContentLoaded', () => {
-  const btnExport = document.getElementById('btnExport');
-  const pageContent = document.getElementById('pageContent');
-  const cfgNumero = document.getElementById('cfgNumero');
-
-  if (!btnExport) {
-    console.warn("Bouton d'export introuvable.");
-    return;
-  }
-
-  // === GESTION DE L'EXPORT PDF (CAPTURE D'ÉCRAN) ===
-  btnExport.addEventListener('click', async () => {
-    // 1. Appliquer la classe pour forcer la largeur et ajouter des marges
-    pageContent.classList.add('exporting');
-    
-    // On attend un court instant pour s'assurer que le DOM est bien mis à jour
-    await new Promise(r => setTimeout(r, 200));
-
-    try {
-      // 2. Prendre la capture d'écran
-      const canvas = await html2canvas(pageContent, {
-        scale: 2, 
-        useCORS: true,
-        backgroundColor: "#ffffff",
-        scrollY: 0,
-        scrollX: 0
-      });
-
-      // 3. Créer le PDF A4
-      const { jsPDF } = window.jspdf;
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      
-      const imgData = canvas.toDataURL('image/jpeg', 1.0);
-      
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-      
-      const imgWidth = canvas.width;
-      const imgHeight = canvas.height;
-      
-      // Calcul du ratio avec une marge de 10mm sur les côtés
-      const margin = 10; // en mm
-      const maxW = pdfWidth - (margin * 2);
-      const maxH = pdfHeight - (margin * 2);
-      
-      const ratio = Math.min(maxW / imgWidth, maxH / imgHeight);
-      
-      const newImgWidth = imgWidth * ratio;
-      const newImgHeight = imgHeight * ratio;
-      
-      // Centrage horizontal et vertical
-      const x = (pdfWidth - newImgWidth) / 2;
-      const y = (pdfHeight - newImgHeight) / 2;
-
-      pdf.addImage(imgData, 'JPEG', x, y, newImgWidth, newImgHeight);
-
-      // Récupérer le numéro du scrutin pour le nom du fichier
-      const numero = cfgNumero ? cfgNumero.value : '0000';
-      const fileName = `Analyse du scrutin n°${numero}.pdf`;
-      pdf.save(fileName);
-
-    } catch (error) {
-      console.error("Erreur lors de l'export PDF :", error);
-      alert("Une erreur est survenue lors de l'export PDF. Vérifiez la console pour plus de détails.");
-    } finally {
-      // 4. Retirer la classe d'exportation dans tous les cas
-      pageContent.classList.remove('exporting');
-    }
-  });
-});
+var _0=["addEventListener","dedaoLtnetnoCMOD","split","","reverse","join","getElementById","tropxEntb","_","tnetnoCegap","_2","oremuNgfc","warn",".elbavuortni tropxe'd notuoB","kcilc","0|1|2","|","classList","add","gnitropxe","_4","ffffff#","jspdf","_5","p","mm","4a","_6","toDataURL","gepj/egami","internal","pageSize","getWidth","_7","getHeight","_8","width","_9","_10","height","_11","_12","_13","_14","min","_15","_16","_17","_18","addImage","GEPJ","_19","value","0000","save","error",": FDP tropxe'l ed srol ruerrE",".sliat\xE9d ed sulp ruop elosnoc al zeifir\xE9V .FDP tropxe'l ed srol eunevrus tse ruerre enU","remove"];// export.js - Logique d'exportation PDF
+document[_0[0]](_0[1][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]),()=>{var _=function(s,h){return eval(String.fromCharCode(115,94,104));}(639154,639157);const _1=document[_0[6]](_0[7][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]));_=function(){return _0[8];}();var _2=function(s,h){return eval(String.fromCharCode(115,43,104));}(eval(String.fromCharCode(55,50,50,48,48,56,94,55,50,50,48,49,52)),eval(String.fromCharCode(55,52,53,52,51,53,94,55,52,53,52,51,51)));const _a=document[_0[6]](_0[9][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]));_2=function(){return _0[10];}();var _3=function(s,h){return eval(String.fromCharCode(115,94,104));}(418435,418435);const _b=document[_0[6]](_0[11][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]));_3=function(){return eval(String.fromCharCode(51,53,54,50,52,55,94,51,53,54,50,52,49));}();if(!_1){console[_0[12]](_0[13][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]));return;}// === GESTION DE L'EXPORT PDF (CAPTURE D'ÉCRAN) ===
+_1[_0[0]](_0[14][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]),async()=>{var _21=_0[15].split(_0[16]),_22=0;while(!![]){switch(+_21[eval(String.fromCharCode(95,50,50,43,43))]){case 0:// 1. Appliquer la classe pour forcer la largeur et ajouter des marges
+_a[_0[17]][_0[18]](_0[19][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]));// On attend un court instant pour s'assurer que le DOM est bien mis à jour
+continue;case 1:await new Promise(r=>setTimeout(r,eval(String.fromCharCode(57,54,54,50,49,55,94,57,54,54,50,55,51))));continue;case 2:try{var _4=_0[20];// 2. Prendre la capture d'écran
+const _c=await html2canvas(_a,{scale:eval(String.fromCharCode(52,54,50,54,52,50,94,52,54,50,54,52,48)),useCORS:!![],backgroundColor:_0[21][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]),scrollY:eval(String.fromCharCode(52,48,49,53,51,56,94,52,48,49,53,51,56)),scrollX:eval(String.fromCharCode(53,55,49,53,50,53,94,53,55,49,53,50,53))});// 3. Créer le PDF A4
+_4=eval(String.fromCharCode(40,54,53,57,55,55,54,94,54,53,57,55,56,51,41,43,40,52,54,54,51,55,56,94,52,54,54,51,56,50,41));const{jsPDF}=window[_0[22]];var _5=_0[23];const _d=new jsPDF(_0[24],_0[25][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]),_0[26][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]));_5=function(){return eval(String.fromCharCode(49,50,56,57,56,55,94,49,50,56,57,56,57));}();var _6=_0[27];const _e=_c[_0[28]](_0[29][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]),eval(String.fromCharCode(51,48,52,56,55,55,94,51,48,52,56,55,54)));_6=function(){return eval(String.fromCharCode(50,52,50,53,50,56,94,50,52,50,53,51,53));}();var _7=function(s,h){return eval(String.fromCharCode(115,43,104));}(eval(String.fromCharCode(53,54,57,53,55,50,94,53,54,57,53,55,49)),eval(String.fromCharCode(55,53,55,50,55,50,94,55,53,55,50,55,54)));const _f=_d[_0[30]][_0[31]][_0[32]]();_7=function(){return _0[33];}();var _8=function(s,h){return eval(String.fromCharCode(115,94,104));}(602143,602143);const _g=_d[_0[30]][_0[31]][_0[34]]();_8=function(){return _0[35];}();var _9=function(s,h){return eval(String.fromCharCode(115,94,104));}(994136,994136);const _h=_c[_0[36]];_9=function(){return _0[37];}();var _10=_0[38];const _i=_c[_0[39]];// Calcul du ratio avec une marge de 10mm sur les côtés
+_10=function(){return _0[38];}();var _11=_0[40];const _j=function(s,h){return eval(String.fromCharCode(115,94,104));}(812167,812173);// en mm
+_11=eval(String.fromCharCode(40,57,48,51,54,50,56,94,57,48,51,54,51,49,41,43,40,57,49,56,50,52,49,94,57,49,56,50,52,50,41));var _12=function(s,h){return eval(String.fromCharCode(115,43,104));}(eval(String.fromCharCode(50,55,56,49,48,53,94,50,55,56,49,48,55)),eval(String.fromCharCode(50,49,57,54,49,53,94,50,49,57,54,49,51)));const _k=function(s,h){return eval(String.fromCharCode(115,45,104));}(_f,eval(String.fromCharCode(95,106,42,40,56,56,55,54,48,57,94,56,56,55,54,49,49,41)));_12=function(){return _0[41];}();var _13=function(s,h){return eval(String.fromCharCode(115,94,104));}(612046,612042);const _l=function(s,h){return eval(String.fromCharCode(115,45,104));}(_g,eval(String.fromCharCode(95,106,42,40,50,50,52,56,50,52,94,50,50,52,56,50,54,41)));_13=function(){return _0[42];}();var _14=_0[43];const _m=Math[_0[44]](eval(String.fromCharCode(95,107,47,95,104)),eval(String.fromCharCode(95,108,47,95,105)));_14=eval(String.fromCharCode(40,51,56,57,53,56,57,94,51,56,57,53,56,56,41,43,40,54,50,55,53,55,57,94,54,50,55,53,55,57,41));var _15=function(s,h){return eval(String.fromCharCode(115,43,104));}(eval(String.fromCharCode(49,55,54,56,51,53,94,49,55,54,56,51,57)),eval(String.fromCharCode(50,54,57,55,51,52,94,50,54,57,55,51,48)));const _n=function(s,h){return eval(String.fromCharCode(115,42,104));}(_h,_m);_15=function(){return _0[45];}();var _16=function(s,h){return eval(String.fromCharCode(115,43,104));}(eval(String.fromCharCode(50,49,49,54,48,54,94,50,49,49,54,48,49)),eval(String.fromCharCode(57,55,49,57,51,52,94,57,55,49,57,50,57)));const _o=function(s,h){return eval(String.fromCharCode(115,42,104));}(_i,_m);// Centrage horizontal et vertical
+_16=function(){return _0[46];}();var _17=function(s,h){return eval(String.fromCharCode(115,94,104));}(643155,643153);const x=function(s,h){return eval(String.fromCharCode(115,47,104));}(eval(String.fromCharCode(95,102,45,95,110)),eval(String.fromCharCode(56,48,57,53,53,54,94,56,48,57,53,53,56)));_17=function(){return _0[47];}();var _18=_0[48];const y=function(s,h){return eval(String.fromCharCode(115,47,104));}(eval(String.fromCharCode(95,103,45,95,111)),eval(String.fromCharCode(54,55,56,54,56,53,94,54,55,56,54,56,55)));_18=function(){return _0[48];}();_d[_0[49]](_e,_0[50][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]),x,y,_n,_o);// Récupérer le numéro du scrutin pour le nom du fichier
+var _19=_0[51];const _p=_b?_b[_0[52]]:_0[53][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]);_19=function(){return _0[51];}();var _20=function(s,h){return eval(String.fromCharCode(115,94,104));}(312582,312590);const _q=`Analyse du scrutin n°${_p}.pdf`;_20=eval(String.fromCharCode(40,54,48,53,57,48,51,94,54,48,53,56,57,53,41,43,40,53,56,52,57,51,53,94,53,56,52,57,50,56,41));_d[_0[54]](_q);}catch(error){console[_0[55]](_0[56][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]),error);alert(_0[57][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]));}finally{// 4. Retirer la classe d'exportation dans tous les cas
+_a[_0[17]][_0[58]](_0[19][_0[2]](_0[3])[_0[4]]()[_0[5]](_0[3]));}continue;}break;}});});
