@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connexion</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: #f4f6f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 1rem;
+    }
+    .card {
+      background: white;
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 420px;
+    }
+    h1 { font-size: 1.6rem; margin-bottom: 1.5rem; text-align: center; color: #1e293b; }
+    label { display: block; font-weight: 500; margin-bottom: 0.35rem; color: #334155; font-size: 0.9rem; }
+    input {
+      width: 100%;
+      padding: 0.7rem 0.8rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 1rem;
+      margin-bottom: 1rem;
+      transition: border 0.15s;
+    }
+    input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+    button {
+      width: 100%;
+      padding: 0.85rem;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover { background: #1d4ed8; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    .message {
+      margin-top: 1rem;
+      padding: 0.75rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .message.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .message.success { display: block; background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .link { text-align: center; margin-top: 1rem; font-size: 0.9rem; }
+    .link a { color: #2563eb; text-decoration: none; }
+    .link a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Connexion</h1>
+
+    <label for="email">Email</label>
+    <input type="email" id="email" placeholder="ex@domaine.com" required>
+
+    <label for="password">Mot de passe</label>
+    <input type="password" id="password" placeholder="Votre mot de passe" required>
+
+    <button id="btnSubmit">Se connecter</button>
+    <div id="message" class="message"></div>
+
+    <div class="link">
+      Pas encore de compte ? <a href="register.html">Créer un compte</a>
+    </div>
+  </div>
+
+  <script type="module">
+    // Auth est déjà initialisé dans config.js
+    import { signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import { auth } from "./config.js";
+
+    const btn = document.getElementById("btnSubmit");
+    const msgDiv = document.getElementById("message");
+
+    function showMessage(text, type) {
+      msgDiv.textContent = text;
+      msgDiv.className = `message ${type}`;
+    }
+
+    function clearMessage() {
+      msgDiv.className = "message";
+      msgDiv.textContent = "";
+    }
+
+    // Récupère l'URL de redirection depuis le paramètre ?url=...
+    // Si absent, redirige vers "/" par défaut.
+    function getRedirectUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const target = params.get("url");
+      if (!target) return "/";
+
+      // Sécurité : on n'autorise que les chemins relatifs ou les URLs du même domaine
+      try {
+        // Si c'est une URL absolue, on vérifie qu'elle appartient au même origine
+        if (/^https?:\/\//i.test(target)) {
+          const url = new URL(target);
+          if (url.origin !== window.location.origin) {
+            console.warn("URL de redirection externe refusée :", target);
+            return "/";
+          }
+          return url.pathname + url.search + url.hash;
+        }
+        // Sinon, on accepte le chemin tel quel (commence par / ou est relatif)
+        return target;
+      } catch {
+        return "/";
+      }
+    }
+
+    // Soumission via clic ou touche Entrée
+    async function handleLogin() {
+      clearMessage();
+
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      if (!email || !password) {
+        showMessage("Veuillez remplir tous les champs.", "error");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Connexion en cours...";
+
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+
+        const redirectUrl = getRedirectUrl();
+        showMessage("Connexion réussie ! Redirection...", "success");
+
+        // Petite pause pour laisser le message s'afficher, puis redirection
+        setTimeout(() => {
+          window.location.href = redirectUrl;
+        }, 400);
+
+      } catch (error) {
+        console.error("Erreur de connexion :", error);
+
+        let errorText = "Une erreur est survenue lors de la connexion.";
+
+        if (error.code === "auth/invalid-email") {
+          errorText = "L'adresse email n'est pas valide.";
+        } else if (error.code === "auth/user-not-found") {
+          errorText = "Aucun compte trouvé avec cette adresse email.";
+        } else if (error.code === "auth/wrong-password") {
+          errorText = "Mot de passe incorrect.";
+        } else if (error.code === "auth/invalid-credential") {
+          errorText = "Email ou mot de passe incorrect.";
+        } else if (error.code === "auth/too-many-requests") {
+          errorText = "Trop de tentatives. Réessayez dans quelques minutes.";
+        } else if (error.code === "auth/user-disabled") {
+          errorText = "Ce compte a été désactivé.";
+        }
+
+        showMessage(errorText, "error");
+        btn.disabled = false;
+        btn.textContent = "Se connecter";
+      }
+    }
+
+    btn.addEventListener("click", handleLogin);
+
+    // Permet de valider avec la touche Entrée
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (!btn.disabled) handleLogin();
+      }
+    });
+  </script>
+</body>
+</html>
