@@ -3,669 +3,573 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Vote</title>
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <title>Vote - Scrutins</title>
     <style>
-        :root { --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --text-light: #64748b; --border: #e2e8f0; --success: #10b981; --danger: #ef4444; --pour: #2563eb; --abstention: #ffffff; --contre: #dc2626; }
+        :root { --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --text-light: #64748b; --border: #e2e8f0; --success: #10b981; --danger: #ef4444; --warning: #f59e0b; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
-        body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
-        .container { width: 100%; max-width: 500px; }
-        .container.landscape { max-width: 900px; }
-        .card { background: var(--card); border-radius: 16px; padding: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); border: 1px solid var(--border); text-align: center; }
-        h1 { font-size: 1.3rem; margin-bottom: 0.5rem; }
-        p { color: var(--text-light); font-size: 0.95rem; line-height: 1.5; }
-        .question { font-size: 1.15rem; font-weight: 600; color: var(--text); margin-bottom: 1rem; text-align: left; line-height: 1.4; }
-        button { background: var(--primary); color: white; border: none; padding: 1rem; border-radius: 12px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.15s; width: 100%; margin-top: 0.75rem; }
-        button:hover:not(:disabled) { filter: brightness(0.95); }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 1rem; }
+        .container { width: 100%; max-width: 800px; display: flex; flex-direction: column; gap: 1rem; }
+        .card { background: var(--card); border-radius: 12px; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid var(--border); }
+        h1 { font-size: 1.5rem; margin-bottom: 1rem; text-align: center; }
+        h2 { font-size: 1.2rem; margin-bottom: 0.75rem; }
+        h3 { font-size: 1rem; margin-bottom: 0.5rem; }
+        p { color: var(--text-light); font-size: 0.9rem; line-height: 1.4; }
+        button { background: var(--primary); color: white; border: none; padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: background 0.2s; width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+        button:hover:not(:disabled) { background: var(--primary-hover); }
         button:disabled { opacity: 0.5; cursor: not-allowed; }
+        button.secondary { background: var(--text-light); }
+        button.secondary:hover:not(:disabled) { background: #475569; }
+        button.danger { background: var(--danger); }
+        button.danger:hover:not(:disabled) { background: #dc2626; }
         button.success { background: var(--success); }
+        button.success:hover:not(:disabled) { background: #059669; }
+        button.outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+        button.outline:hover:not(:disabled) { background: var(--bg); }
+        input, textarea, select { width: 100%; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; margin-bottom: 0.75rem; background: var(--bg); color: var(--text); }
+        input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); }
+        .row { display: flex; gap: 0.5rem; align-items: center; }
+        .row > * { flex: 1; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
         .hidden { display: none !important; }
-        .spinner { border: 4px solid var(--border); border-top: 4px solid var(--primary); border-radius: 50%; width: 48px; height: 48px; animation: spin 1s linear infinite; margin: 1.5rem auto; }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        .code-input { font-size: 2rem; text-align: center; letter-spacing: 0.5rem; text-transform: lowercase; padding: 1rem; border: 2px solid var(--border); border-radius: 12px; width: 100%; margin-bottom: 1rem; font-family: monospace; }
-        .code-input:focus { outline: none; border-color: var(--primary); }
-        .code-input::placeholder { letter-spacing: 0.5rem; color: #cbd5e1; }
-        .option { display: flex; align-items: center; padding: 1rem; border: 2px solid var(--border); border-radius: 12px; margin-bottom: 0.6rem; cursor: pointer; transition: all 0.15s; text-align: left; background: var(--card); }
-        .option:active { transform: scale(0.98); }
-        .option.selected { border-color: var(--primary); background: #eff6ff; }
-        .option.dimmed { opacity: 0.35; cursor: not-allowed; }
-        .option-check { width: 22px; height: 22px; border: 2px solid var(--border); border-radius: 50%; margin-right: 0.75rem; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
-        .option.selected .option-check { border-color: var(--primary); background: var(--primary); }
-        .option.selected .option-check::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: white; }
-        .option.multiple .option-check { border-radius: 6px; }
-        .option.multiple.selected .option-check { border-radius: 6px; }
-        .option.multiple.selected .option-check::after { content: '✓'; color: white; font-size: 14px; font-weight: bold; background: none; width: auto; height: auto; }
-        .option-text { flex: 1; font-weight: 500; color: var(--text); }
-        .vote-row { display: flex; gap: 0.75rem; margin-top: 1rem; }
-        .vote-btn { flex: 1; padding: 2rem 1rem; border-radius: 16px; font-size: 1.2rem; font-weight: 700; border: 3px solid transparent; cursor: pointer; transition: all 0.15s; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 140px; color: white; }
-        .vote-btn:active { transform: scale(0.97); }
-        .vote-btn.pour { background: var(--pour); }
-        .vote-btn.abstention { background: var(--abstention); color: var(--text); border-color: var(--border); }
-        .vote-btn.contre { background: var(--contre); }
-        .vote-btn .vote-icon { font-size: 2rem; margin-bottom: 0.5rem; }
-        .info-box { background: var(--bg); border-radius: 10px; padding: 0.75rem; margin-bottom: 1rem; font-size: 0.85rem; color: var(--text-light); }
-        .info-box strong { color: var(--text); }
-        .footer-status { margin-top: 1rem; font-size: 0.8rem; color: var(--text-light); display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
-        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
-        .status-dot.connected { background: var(--success); }
-        .error-box { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 1rem; border-radius: 10px; margin-top: 1rem; font-size: 0.9rem; }
-        #qr-reader { width: 100%; border-radius: 12px; overflow: hidden; margin-top: 1rem; }
-        .validate-row { display: flex; gap: 0.5rem; margin-top: 1rem; }
-        .validate-row button { margin-top: 0; }
-        .btn-blank { background: var(--bg); color: var(--text); border: 2px solid var(--border); }
-        .btn-blank:hover:not(:disabled) { background: var(--border); }
-        .preview-disabled { opacity: 0.3; pointer-events: none; }
-        .preview-option { display: flex; align-items: center; padding: 1rem; border: 2px solid var(--border); border-radius: 12px; margin-bottom: 0.6rem; background: var(--card); opacity: 0.3; }
-        .preview-check { width: 22px; height: 22px; border: 2px solid var(--border); border-radius: 6px; margin-right: 0.75rem; flex-shrink: 0; }
-        .preview-text { flex: 1; font-weight: 500; color: var(--text-light); }
-        .server-hint { font-size: 0.75rem; color: var(--text-light); margin-top: 0.5rem; text-align: center; }
-        .siege-badge { display: inline-block; background: var(--primary); color: white; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600; margin-bottom: 1rem; }
-        .siege-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 0.5rem; margin-top: 0.75rem; max-height: 50vh; overflow-y: auto; padding: 0.25rem; }
-        .siege-item { padding: 0.9rem 0.5rem; border: 2px solid var(--border); border-radius: 10px; background: var(--card); font-weight: 700; font-size: 1rem; cursor: pointer; transition: all 0.15s; text-align: center; color: var(--text); }
-        .siege-item:hover { border-color: var(--primary); background: #eff6ff; }
-        .siege-item.selected { border-color: var(--primary); background: var(--primary); color: white; }
-        .siege-item .siege-name { display: block; font-size: 0.65rem; font-weight: 500; color: var(--text-light); margin-top: 0.2rem; }
-        .siege-item.selected .siege-name { color: rgba(255,255,255,0.85); }
-        @media (max-width: 500px) { .vote-btn { padding: 1.5rem 0.5rem; min-height: 120px; font-size: 1rem; } .vote-btn .vote-icon { font-size: 1.5rem; } }
-        @media (max-height: 500px) and (orientation: landscape) { body { padding: 0.5rem; } .card { padding: 1rem; } .vote-btn { min-height: 90px; padding: 1rem 0.5rem; } h1 { font-size: 1.1rem; } .question { font-size: 1rem; } }
+        .tabs { display: flex; gap: 0.5rem; background: var(--card); padding: 0.5rem; border-radius: 12px; border: 1px solid var(--border); }
+        .tab { flex: 1; padding: 0.75rem; text-align: center; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem; transition: all 0.15s; border: none; background: transparent; color: var(--text-light); width: auto; margin: 0; }
+        .tab:hover { background: var(--bg); }
+        .tab.active { background: var(--primary); color: white; }
+        .badge { display: inline-block; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+        .badge.success { background: #d1fae5; color: #065f46; }
+        .badge.warning { background: #fef3c7; color: #92400e; }
+        .badge.info { background: #dbeafe; color: #1e40af; }
+        .badge.danger { background: #fee2e2; color: #991b1b; }
+        .stat { text-align: center; padding: 0.75rem; background: var(--bg); border-radius: 8px; }
+        .stat-value { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+        .stat-label { font-size: 0.8rem; color: var(--text-light); }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem; }
+        @media (max-width: 500px) { .grid-3 { grid-template-columns: 1fr; } }
+        .toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--text); color: white; padding: 0.75rem 1.5rem; border-radius: 8px; font-size: 0.9rem; z-index: 1000; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+        .toast.show { opacity: 1; }
+        .scrutin-item { padding: 0.9rem; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 0.75rem; cursor: pointer; transition: all 0.15s; background: var(--card); }
+        .scrutin-item:hover { border-color: var(--primary); box-shadow: 0 2px 8px rgba(37,99,235,0.1); }
+        .scrutin-item h3 { color: var(--text); margin-bottom: 0.4rem; }
+        .scrutin-item .meta { font-size: 0.8rem; color: var(--text-light); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+        .option-box { display: flex; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem; border: 2px solid var(--border); border-radius: 10px; margin-bottom: 0.6rem; cursor: pointer; transition: all 0.15s; background: var(--card); }
+        .option-box:hover { border-color: var(--primary); }
+        .option-box.selected { border-color: var(--primary); background: #eff6ff; }
+        .option-box input { width: auto; margin: 0; }
+        .option-box span { flex: 1; font-weight: 500; }
+        #verify-screen { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; padding: 1rem; text-align: center; }
+        #verify-screen .v-spinner { width: 48px; height: 48px; border: 4px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: vspin 1s linear infinite; margin-bottom: 1rem; }
+        @keyframes vspin { to { transform: rotate(360deg); } }
+        #verify-screen.error .v-spinner { display: none; }
+        #verify-screen .v-error { color: var(--danger); font-size: 0.9rem; margin-top: 0.75rem; max-width: 32rem; word-break: break-word; }
+        .user-chip { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.75rem; background: var(--bg); border-radius: 999px; font-size: 0.8rem; color: var(--text-light); }
+        .hemicycle-wrap { margin: 1.5rem -1.5rem -1.5rem -1.5rem; border-top: 1px solid var(--border); border-radius: 0 0 12px 12px; overflow: hidden; background: #fff; }
+        .hemicycle-frame { display: block; width: 100%; height: 80vh; min-height: 600px; border: 0; background: #fff; }
+        #results-section { padding-bottom: 0; }
     </style>
 </head>
 <body>
-    <div class="container" id="main-container">
 
-        <div id="siege-screen" class="card">
-            <h1>Qui êtes-vous ?</h1>
-            <p style="margin-bottom: 0.75rem;">Sélectionnez votre siège pour accéder au système de vote.</p>
-            <div id="siege-grid" class="siege-grid">
-                <div class="spinner"></div>
-            </div>
-            <div id="siege-error" class="error-box hidden"></div>
-        </div>
-
-        <div id="code-screen" class="card hidden">
-            <h1>Rejoindre un vote</h1>
-            <p style="margin-bottom: 1rem;">Entrez le code de session fourni par l'administrateur ou scannez le QR Code.</p>
-            <div id="siege-reminder" class="siege-badge"></div>
-            <input type="text" id="session-code-input" class="code-input" placeholder="code" maxlength="4" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-            <button onclick="submitCode()">Rejoindre</button>
-            <button class="btn-blank" onclick="startQrScan()" style="margin-top: 0.5rem;">📷 Scanner un QR Code</button>
-            <button class="btn-blank" onclick="changeSiege()" style="margin-top: 0.5rem; font-size: 0.85rem;">Changer de siège</button>
-            <div id="qr-reader" class="hidden"></div>
-            <div id="qr-error" class="error-box hidden"></div>
-        </div>
-
-        <div id="loading-screen" class="card hidden">
-            <div class="spinner"></div>
-            <h1>Connexion en cours...</h1>
-            <p>Veuillez patienter pendant la connexion à la session de vote.</p>
-            <div class="footer-status"><span class="status-dot" id="status-dot"></span><span id="status-text">Déconnexion</span></div>
-            <div class="server-hint" id="server-hint"></div>
-            <div id="error-box" class="error-box hidden"></div>
-        </div>
-
-        <div id="waiting-screen" class="card hidden">
-            <div class="spinner"></div>
-            <h1>En attente du vote</h1>
-            <p>Vous êtes bien connecté. Préparez-vous, le vote va bientôt commencer.</p>
-            <div id="waiting-siege-badge" class="siege-badge" style="margin-top: 1rem;"></div>
-            <div id="waiting-preview" style="margin-top: 0.5rem;">
-                <p class="question preview-disabled" id="preview-question">Question à venir...</p>
-                <div id="preview-simple" class="vote-row preview-disabled">
-                    <div class="vote-btn pour" style="pointer-events: none;"><span class="vote-icon">✓</span><span>Pour</span></div>
-                    <div class="vote-btn abstention" style="pointer-events: none;"><span class="vote-icon">○</span><span>Abstention</span></div>
-                    <div class="vote-btn contre" style="pointer-events: none;"><span class="vote-icon">✗</span><span>Contre</span></div>
-                </div>
-                <div id="preview-multiple" class="hidden">
-                    <div class="info-box preview-disabled">Sélectionnez jusqu'à <strong>?</strong> option(s). <span>0</span> sélectionnée(s).</div>
-                    <div id="preview-options-container"></div>
-                </div>
-            </div>
-            <div class="footer-status"><span class="status-dot connected"></span><span>Connecté</span></div>
-        </div>
-
-        <div id="vote-simple-screen" class="card hidden">
-            <div id="vote-simple-siege-badge" class="siege-badge"></div>
-            <p class="question" id="vote-simple-question"></p>
-            <div class="vote-row">
-                <button class="vote-btn pour" onclick="voteSimple(0)"><span class="vote-icon">✓</span><span>Pour</span></button>
-                <button class="vote-btn abstention" onclick="voteSimple(1)"><span class="vote-icon">○</span><span>Abstention</span></button>
-                <button class="vote-btn contre" onclick="voteSimple(2)"><span class="vote-icon">✗</span><span>Contre</span></button>
-            </div>
-        </div>
-
-        <div id="vote-multiple-screen" class="card hidden">
-            <div id="vote-multiple-siege-badge" class="siege-badge"></div>
-            <p class="question" id="vote-multiple-question"></p>
-            <div class="info-box">Sélectionnez jusqu'à <strong id="max-choices-display">1</strong> option(s). <span id="selected-count-display">0</span> sélectionnée(s).</div>
-            <div id="options-container"></div>
-            <div class="validate-row">
-                <button class="btn-blank" onclick="voteBlank()">Vote blanc / Abstention</button>
-                <button class="success" id="submit-multiple-btn" onclick="submitMultiple()">Valider</button>
-            </div>
-        </div>
-
-        <div id="voted-screen" class="card hidden">
-            <div class="spinner"></div>
-            <h1>Vote enregistré</h1>
-            <p>Votre vote a bien été pris en compte. Veuillez patienter en attendant la fin du vote.</p>
-            <div id="voted-siege-badge" class="siege-badge" style="margin-top: 1rem;"></div>
-        </div>
-
-        <div id="results-waiting-screen" class="card hidden">
-            <h1>Dépouillement en cours</h1>
-            <p>Les résultats vont être annoncés par l'administrateur. Veuillez rester attentif.</p>
-        </div>
-
-        <div id="closed-screen" class="card hidden">
-            <h1>Session close</h1>
-            <p>La session de vote a été clôturée par l'administrateur. Merci de votre participation.</p>
-        </div>
+    <!-- Écran de vérification (auth + chargement profil) -->
+    <div id="verify-screen">
+        <div class="v-spinner"></div>
+        <p id="verify-status">Vérification de votre session…</p>
+        <p class="v-error" id="verify-error"></p>
     </div>
 
-    <script>
-    // Base URL : toutes les données et systèmes sont chargés depuis vote.honore-romane.fr
-    const APP_BASE_URL = 'https://vote.honore-romane.fr/';
+    <div class="container" id="main-container" style="display:none;">
 
-    let peer = null, conn = null, sessionId = null, displayCode = null, reconnectInterval = null;
-    let currentVote = null, selectedAnswers = [], hasVotedThisRound = false, clientId = null;
-    let sessionClosed = false, qrScanner = null, connectionEstablished = false, pendingVoteDraft = null, connectionTimeout = null;
-    let currentServerIndex = 0, reconnectAttempts = 0;
-    let siegeNumero = null;
+        <!-- En-tête utilisateur -->
+        <div class="card" style="padding: 1rem;">
+            <div class="flex-between">
+                <div>
+                    <div style="font-weight: 700;" id="user-name-display">…</div>
+                    <div style="font-size: 0.8rem; color: var(--text-light);" id="user-siege-display">Siège n°…</div>
+                </div>
+                <button class="outline" onclick="logout()" style="width: auto; padding: 0.5rem 0.85rem; font-size: 0.85rem;">Se déconnecter</button>
+            </div>
+        </div>
 
-    // Helper : construit une URL absolue vers vote.honore-romane.fr
-    function appUrl(path) {
-        return APP_BASE_URL.replace(/\/$/, '') + '/' + String(path).replace(/^\//, '');
-    }
+        <!-- ===== Onglets ===== -->
+        <div class="tabs">
+            <button class="tab active" id="tab-scrutins" onclick="switchTab('scrutins')">Scrutins ouverts</button>
+            <button class="tab" id="tab-rapports" onclick="location.href='./scrutin/'">Rapports</button>
+        </div>
 
-    async function init() {
-        const params = new URLSearchParams(window.location.search);
-        const codeFromUrl = params.get('s') || params.get('session');
-        const siegeFromStorage = localStorage.getItem('vote_siege');
+        <!-- ===== Section liste des scrutins ===== -->
+        <div id="scrutins-section" class="card">
+            <h1>Scrutins ouverts</h1>
+            <p style="text-align: center; margin-bottom: 1rem;">Sélectionnez un scrutin pour voter.</p>
+            <div id="scrutins-list">
+                <p style="text-align: center; color: var(--text-light);">Chargement…</p>
+            </div>
+        </div>
 
-        // Charger config.js depuis la base URL (vote.honore-romane.fr)
-        await loadConfigFromBase();
+        <!-- ===== Section vote en cours ===== -->
+        <div id="vote-section" class="card hidden">
+            <div class="flex-between" style="margin-bottom: 1rem;">
+                <h2 style="margin: 0;">Vote <span id="vote-numero-badge" class="badge info"></span></h2>
+                <button class="outline" onclick="backToList()" style="width: auto; padding: 0.4rem 0.75rem; font-size: 0.8rem;">Retour</button>
+            </div>
+            <p id="vote-question" style="font-weight: 600; font-size: 1.05rem; margin-bottom: 0.5rem;"></p>
+            <p id="vote-datefin" style="font-size: 0.85rem; margin-bottom: 1rem;"></p>
 
-        // Afficher l'écran de sélection du siège
-        await renderSiegeSelector(siegeFromStorage);
+            <div id="vote-form"></div>
 
-        if (siegeFromStorage) {
-            // Si un siège est déjà mémorisé, on le présélectionne
-            siegeNumero = parseInt(siegeFromStorage, 10);
+            <button id="btn-submit-vote" class="success" onclick="submitVote()" style="margin-top: 1rem;">Enregistrer mon vote</button>
+            <p style="font-size: 0.8rem; color: var(--text-light); margin-top: 0.75rem; text-align: center;">⚠️ Une fois enregistré, votre vote ne peut plus être modifié.</p>
+        </div>
+
+        <!-- ===== Section bulletin déjà voté ===== -->
+        <div id="voted-section" class="card hidden">
+            <h1>Votre vote a été enregistré</h1>
+            <p style="text-align: center; margin-bottom: 1rem;">Voici ce que vous avez voté pour ce scrutin :</p>
+            <div id="voted-recap"></div>
+            <button onclick="backToList()" style="margin-top: 1.5rem;">Retour à la liste des scrutins</button>
+        </div>
+
+    </div>
+    <div id="toast" class="toast"></div>
+
+    <script type="module">
+        // ============================================================
+        //  Imports Firebase — Auth, Firestore
+        // ============================================================
+        import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+        import {
+            collection, doc, getDoc, getDocs, onSnapshot,
+            query, orderBy, serverTimestamp, runTransaction
+        } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+        // ✅ On réutilise config.js (déjà initialisé là-bas)
+        import { auth, db } from "./config.js";
+
+        // ============================================================
+        //  Helpers UI
+        // ============================================================
+        const $ = (id) => document.getElementById(id);
+        const verifyScreen = $("verify-screen");
+        const verifyStatus = $("verify-status");
+        const verifyError = $("verify-error");
+        const mainContainer = $("main-container");
+
+        function showToast(msg) {
+            const t = $("toast");
+            t.textContent = msg;
+            t.classList.add("show");
+            setTimeout(() => t.classList.remove("show"), 2500);
+        }
+        function showVerifyError(msg) {
+            verifyScreen.classList.add("error");
+            verifyStatus.textContent = "Accès impossible";
+            verifyError.textContent = msg;
         }
 
-        if (codeFromUrl && siegeNumero) {
-            displayCode = codeFromUrl.toLowerCase().trim();
-            sessionId = APP_PREFIX + '-' + displayCode;
-            startConnection();
-        }
-    }
+        // ============================================================
+        //  État global
+        // ============================================================
+        let currentUser = null;      // firebase User
+        let currentProfile = null;   // { nom, siege, ... }
+        let currentScrutin = null;   // scrutin en cours d'affichage
+        let unsubScrutinsList = null;
 
-    // Charge config.js depuis APP_BASE_URL et expose PEER_CONFIG / APP_PREFIX globalement
-    function loadConfigFromBase() {
-        return new Promise((resolve) => {
-            const existing = document.querySelector('script[data-config-base]');
-            if (existing) { resolve(); return; }
-            const script = document.createElement('script');
-            script.src = appUrl('config.js');
-            script.setAttribute('data-config-base', '1');
-            script.onload = () => resolve();
-            script.onerror = () => {
-                console.warn('Impossible de charger config.js depuis', appUrl('config.js'));
-                // Fallback minimal pour que l'application ne plante pas
-                window.PEER_CONFIG = window.PEER_CONFIG || {
-                    servers: [{ host: '0.peerjs.com', port: 443, path: '/', secure: true, key: 'peerjs' }],
-                    commonOptions: {}
-                };
-                window.APP_PREFIX = window.APP_PREFIX || 'vote';
-                resolve();
-            };
-            document.head.appendChild(script);
-        });
-    }
-
-    // Charge la liste des sièges depuis vote.honore-romane.fr (JSON), avec fallback 1..N
-    async function loadSiegesList() {
-        // 1) Tentative via un JSON dédié
-        try {
-            const res = await fetch(appUrl('data/sieges.json'), { cache: 'no-store' });
-            if (res.ok) {
-                const data = await res.json();
-                if (Array.isArray(data)) {
-                    return data.map(s => {
-                        if (typeof s === 'number') return { numero: s, nom: null };
-                        if (typeof s === 'string') return { numero: parseInt(s, 10) || s, nom: null };
-                        return { numero: s.numero ?? s.siege ?? s.id, nom: s.nom ?? s.name ?? null };
-                    }).filter(s => s.numero !== undefined && s.numero !== null);
-                }
-            }
-        } catch (e) { /* ignore, fallback */ }
-
-        // 2) Fallback : liste 1..N (N = 30 par défaut)
-        const fallbackN = 30;
-        const list = [];
-        for (let i = 1; i <= fallbackN; i++) list.push({ numero: i, nom: null });
-        return list;
-    }
-
-    async function renderSiegeSelector(preselected) {
-        const grid = document.getElementById('siege-grid');
-        const errBox = document.getElementById('siege-error');
-        errBox.classList.add('hidden');
-        grid.innerHTML = '<div class="spinner"></div>';
-
-        let sieges;
-        try {
-            sieges = await loadSiegesList();
-        } catch (e) {
-            sieges = [];
-        }
-
-        if (!sieges || sieges.length === 0) {
-            errBox.textContent = 'Impossible de charger la liste des sièges. Réessayez.';
-            errBox.classList.remove('hidden');
-            grid.innerHTML = '';
-            return;
-        }
-
-        grid.innerHTML = '';
-        sieges.forEach(s => {
-            const item = document.createElement('div');
-            item.className = 'siege-item';
-            item.dataset.siege = String(s.numero);
-            if (preselected && String(preselected) === String(s.numero)) item.classList.add('selected');
-            item.innerHTML = `<span>${escapeHtml(String(s.numero))}</span>` +
-                (s.nom ? `<span class="siege-name">${escapeHtml(s.nom)}</span>` : '');
-            item.onclick = () => selectSiege(s.numero);
-            grid.appendChild(item);
-        });
-    }
-
-    function selectSiege(numero) {
-        siegeNumero = numero;
-        localStorage.setItem('vote_siege', String(numero));
-        updateSiegeReminder();
-        showScreen('code-screen');
-        setTimeout(() => document.getElementById('session-code-input').focus(), 100);
-    }
-
-    function changeSiege() {
-        localStorage.removeItem('vote_siege');
-        siegeNumero = null;
-        showScreen('siege-screen');
-        renderSiegeSelector(null);
-    }
-
-    function updateSiegeReminder() {
-        const el = document.getElementById('siege-reminder');
-        if (el) el.textContent = `Siège n°${siegeNumero}`;
-    }
-
-    function submitCode() {
-        const input = document.getElementById('session-code-input');
-        const code = input.value.trim().toLowerCase();
-        if (!code) return;
-        displayCode = code;
-        sessionId = APP_PREFIX + '-' + code;
-        const url = new URL(window.location);
-        url.searchParams.set('s', code);
-        window.history.replaceState({}, '', url);
-        startConnection();
-    }
-
-    function startQrScan() {
-        const readerDiv = document.getElementById('qr-reader');
-        const errDiv = document.getElementById('qr-error');
-        errDiv.classList.add('hidden');
-        if (qrScanner) {
-            readerDiv.classList.add('hidden');
-            try { qrScanner.clear(); } catch(e) {}
-            qrScanner = null;
-            return;
-        }
-        readerDiv.classList.remove('hidden');
-        qrScanner = new Html5Qrcode("qr-reader");
-        qrScanner.start(
-            { facingMode: "environment" },
-            { fps: 10, qrbox: { width: 250, height: 250 } },
-            (decodedText) => {
-                let code = null;
-                try {
-                    const url = new URL(decodedText);
-                    code = url.searchParams.get('s') || url.searchParams.get('session');
-                } catch(e) {
-                    code = decodedText.trim().toLowerCase();
-                }
-                if (code) {
-                    qrScanner.stop().then(() => {
-                        readerDiv.classList.add('hidden');
-                        qrScanner = null;
-                        document.getElementById('session-code-input').value = code;
-                        submitCode();
-                    }).catch(() => {
-                        readerDiv.classList.add('hidden');
-                        qrScanner = null;
-                        document.getElementById('session-code-input').value = code;
-                        submitCode();
-                    });
-                } else {
-                    errDiv.textContent = 'QR Code invalide. Veuillez réessayer.';
-                    errDiv.classList.remove('hidden');
-                }
-            },
-            () => {}
-        ).catch(err => {
-            errDiv.textContent = 'Impossible d\'accéder à la caméra : ' + err;
-            errDiv.classList.remove('hidden');
-            readerDiv.classList.add('hidden');
-            qrScanner = null;
-        });
-    }
-
-    function startConnection() {
-        if (sessionClosed) return;
-        if (!siegeNumero) {
-            showScreen('siege-screen');
-            renderSiegeSelector(null);
-            return;
-        }
-        showScreen('loading-screen');
-        connectToAdmin();
-    }
-
-    function connectToAdmin() {
-        if (sessionClosed) return;
-        updateStatus('Connexion...', false);
-        const server = PEER_CONFIG.servers[currentServerIndex];
-        updateServerHint(`Serveur : ${server.host} (${currentServerIndex + 1}/${PEER_CONFIG.servers.length})`);
-        if (!clientId) clientId = 'c-' + Math.random().toString(36).substr(2, 12);
-        if (peer) { try { peer.destroy(); } catch(e) {} }
-
-        const peerOptions = {
-            ...PEER_CONFIG.commonOptions,
-            host: server.host,
-            port: server.port,
-            path: server.path,
-            secure: server.secure,
-            key: server.key
-        };
-
-        try {
-            peer = new Peer(clientId, peerOptions);
-        } catch (e) {
-            switchToNextServerClient();
-            return;
-        }
-
-        let opened = false;
-
-        peer.on('open', (id) => {
-            opened = true;
-            console.log('Client PeerJS ouvert avec ID:', id, 'sur', server.host);
-            conn = peer.connect(sessionId, { reliable: true });
-            connectionTimeout = setTimeout(() => {
-                if (!connectionEstablished && !sessionClosed) {
-                    updateStatus('Admin introuvable', false);
-                    if (conn) { try { conn.close(); } catch(e) {} }
-                    scheduleReconnect();
-                }
-            }, 8000);
-            conn.on('open', () => {
-                connectionEstablished = true;
-                clearTimeout(connectionTimeout);
-                reconnectAttempts = 0;
-                updateStatus('Connecté', true);
-                conn.send({ type: 'hello', siege: siegeNumero });
-            });
-            conn.on('data', (data) => handleAdminMessage(data));
-            conn.on('close', () => { connectionEstablished = false; if (sessionClosed) return; updateStatus('Déconnecté', false); scheduleReconnect(); });
-            conn.on('error', (err) => { connectionEstablished = false; clearTimeout(connectionTimeout); if (sessionClosed) return; updateStatus('Erreur', false); scheduleReconnect(); });
-        });
-
-        peer.on('error', (err) => {
-            if (sessionClosed) return;
-            console.error('Erreur PeerJS:', err);
-            if (err.type === 'unavailable-id') {
-                clientId = 'c-' + Math.random().toString(36).substr(2, 12);
-                scheduleReconnect();
+        // ============================================================
+        //  1) Authentification : redirection vers login si non connecté
+        // ============================================================
+        onAuthStateChanged(auth, async (user) => {
+            if (!user) {
+                const here = window.location.pathname + window.location.search + window.location.hash;
+                window.location.replace(`./login.html?url=${encodeURIComponent(here)}`);
                 return;
             }
-            if (!opened) {
-                switchToNextServerClient();
-            } else {
-                updateStatus('Erreur', false);
-                scheduleReconnect();
-            }
-        });
+            currentUser = user;
+            verifyStatus.textContent = "Chargement de votre profil…";
 
-        peer.on('disconnected', () => {
-            if (sessionClosed) return;
-            updateStatus('Reconnexion...', false);
-            if (!opened) switchToNextServerClient();
-            else scheduleReconnect();
-        });
-
-        peer.on('close', () => {
-            if (sessionClosed) return;
-            scheduleReconnect();
-        });
-    }
-
-    function switchToNextServerClient() {
-        currentServerIndex = (currentServerIndex + 1) % PEER_CONFIG.servers.length;
-        console.warn('Client bascule vers serveur:', PEER_CONFIG.servers[currentServerIndex].host);
-        try { if (peer) peer.destroy(); } catch(e) {}
-        peer = null;
-        setTimeout(() => connectToAdmin(), 800);
-    }
-
-    function updateServerHint(text) {
-        const el = document.getElementById('server-hint');
-        if (el) el.textContent = text;
-    }
-
-    function scheduleReconnect() {
-        if (sessionClosed) return;
-        if (reconnectInterval) clearInterval(reconnectInterval);
-        reconnectAttempts++;
-        if (reconnectAttempts > 10) {
-            reconnectAttempts = 0;
-            switchToNextServerClient();
-            return;
-        }
-        reconnectInterval = setInterval(() => {
-            if (sessionClosed) { clearInterval(reconnectInterval); return; }
-            if (!conn || !conn.open) { connectToAdmin(); } else { clearInterval(reconnectInterval); }
-        }, 3000);
-    }
-
-    function handleAdminMessage(data) {
-        if (sessionClosed) return;
-        switch(data.type) {
-            case 'new_vote':
-                currentVote = data.vote;
-                hasVotedThisRound = false;
-                selectedAnswers = [];
-                showVoteScreen();
-                break;
-            case 'results':
-                showScreen('results-waiting-screen');
-                break;
-            case 'reset':
-                currentVote = null;
-                hasVotedThisRound = false;
-                selectedAnswers = [];
-                pendingVoteDraft = null;
-                resetWaitingPreview();
-                showScreen('waiting-screen');
-                break;
-            case 'close':
-                sessionClosed = true;
-                if (reconnectInterval) clearInterval(reconnectInterval);
-                if (connectionTimeout) clearTimeout(connectionTimeout);
-                if (qrScanner) { try { qrScanner.stop(); } catch(e) {} }
-                if (conn) { try { conn.close(); } catch(e) {} }
-                if (peer) { try { peer.destroy(); } catch(e) {} }
-                showScreen('closed-screen');
-                break;
-            case 'state':
-                if (data.state === 'voting' && data.vote) {
-                    currentVote = data.vote;
-                    if (data.hasVoted) { hasVotedThisRound = true; showScreen('voted-screen'); }
-                    else { showVoteScreen(); }
-                } else if (data.state === 'results') {
-                    showScreen('results-waiting-screen');
-                } else {
-                    showScreen('waiting-screen');
+            try {
+                const snap = await getDoc(doc(db, "users", user.uid));
+                if (!snap.exists()) {
+                    showVerifyError("Profil utilisateur introuvable. Contactez un administrateur.");
+                    return;
                 }
-                break;
-            case 'draft':
-                pendingVoteDraft = data.draft;
-                updateWaitingPreview(data.draft);
-                break;
-            case 'draft_cancelled':
-                pendingVoteDraft = null;
-                resetWaitingPreview();
-                break;
-        }
-    }
+                currentProfile = snap.data();
+                if (typeof currentProfile.siege !== "number") {
+                    showVerifyError("Numéro de siège manquant dans votre profil.");
+                    return;
+                }
+            } catch (e) {
+                console.error(e);
+                showVerifyError("Erreur lors du chargement du profil : " + e.message);
+                return;
+            }
 
-    function updateWaitingPreview(draft) {
-        const previewQuestion = document.getElementById('preview-question');
-        const previewSimple = document.getElementById('preview-simple');
-        const previewMultiple = document.getElementById('preview-multiple');
-        const previewOptionsContainer = document.getElementById('preview-options-container');
-        if (!draft) { resetWaitingPreview(); return; }
-        previewQuestion.textContent = draft.question || 'Question en cours de rédaction...';
-        if (draft.mode === 'simple') {
-            previewSimple.classList.remove('hidden');
-            previewMultiple.classList.add('hidden');
-        } else if (draft.mode === 'multiple') {
-            previewSimple.classList.add('hidden');
-            previewMultiple.classList.remove('hidden');
-            const maxDisplay = previewMultiple.querySelector('.info-box strong');
-            if (maxDisplay) maxDisplay.textContent = draft.maxChoices || '?';
-            previewOptionsContainer.innerHTML = '';
-            if (draft.options && draft.options.length > 0) {
-                draft.options.forEach(opt => {
-                    if (opt.trim()) {
-                        const div = document.createElement('div');
-                        div.className = 'preview-option';
-                        div.innerHTML = `<div class="preview-check"></div><div class="preview-text">${escapeHtml(opt)}</div>`;
-                        previewOptionsContainer.appendChild(div);
+            verifyScreen.style.display = "none";
+            mainContainer.style.display = "flex";
+            $("user-name-display").textContent = currentProfile.nom || user.email;
+            $("user-siege-display").textContent = `Siège n°${String(currentProfile.siege).padStart(3, "0")} · ${currentProfile.etablissement || ""}`;
+
+            // 2) Transfert automatique des scrutins expirés (par n'importe quel votant)
+            await transferExpiredScrutins();
+
+            // 3) Écoute de la liste des scrutins ouverts
+            startScrutinsListener();
+
+            // 4) Ouverture directe si ?scrutin=XXXX est passé dans l'URL
+            const params = new URLSearchParams(window.location.search);
+            const scrutinParam = params.get("scrutin");
+            if (scrutinParam) {
+                openScrutin(scrutinParam.trim());
+            }
+        });
+
+        // ============================================================
+        //  2) Transfert automatique des scrutins expirés
+        //     scrutins (ouvert) → scrutins_clos (rapport public)
+        //     Déclenché par n'importe quel votant à l'ouverture de la page.
+        //     On copie le scrutin + la liste brute des bulletins, sans calcul.
+        // ============================================================
+        function todayISO() {
+            const d = new Date();
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, "0");
+            const dd = String(d.getDate()).padStart(2, "0");
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        async function transferExpiredScrutins() {
+            try {
+                const openSnap = await getDocs(collection(db, "scrutins"));
+                const today = todayISO();
+
+                for (const docSnap of openSnap.docs) {
+                    const data = docSnap.data();
+                    if (!data.dateFin) continue;
+                    if (data.dateFin >= today) continue; // pas encore expiré
+
+                    const numero = docSnap.id;
+                    const openRef = doc(db, "scrutins", numero);
+                    const closedRef = doc(db, "scrutins_clos", numero);
+
+                    try {
+                        // 1) Récupérer tous les bulletins tels quels
+                        const bulletinsSnap = await getDocs(
+                            collection(db, "votes", numero, "bulletins")
+                        );
+                        const bulletins = {};
+                        bulletinsSnap.forEach(d => {
+                            bulletins[d.id] = d.data(); // clé = siège
+                        });
+
+                        // 2) Transaction : écrire le rapport + supprimer le scrutin ouvert
+                        await runTransaction(db, async (tx) => {
+                            const freshOpen = await tx.get(openRef);
+                            if (!freshOpen.exists()) return; // déjà transféré
+
+                            tx.set(closedRef, {
+                                ...freshOpen.data(),
+                                bulletins,           // liste brute, clé = siège
+                                closedAt: serverTimestamp(),
+                                closedBy: currentUser.uid
+                            });
+
+                            tx.delete(openRef);
+                        });
+
+                        // 3) Supprimer les bulletins sous /votes/{numero}
+                        //    (hors transaction : sous-collection, un par un)
+                        for (const bDoc of bulletinsSnap.docs) {
+                            try {
+                                const { deleteDoc } = await import("https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js");
+                                await deleteDoc(bDoc.ref);
+                            } catch {}
+                        }
+
+                        console.log(`Scrutin ${numero} transféré vers scrutins_clos.`);
+                    } catch (e) {
+                        console.error(`Échec transfert scrutin ${numero}:`, e);
                     }
-                });
-            } else {
-                previewOptionsContainer.innerHTML = '<p style="color: var(--text-light); font-size: 0.85rem; text-align: center; padding: 0.5rem;">Options en cours de rédaction...</p>';
+                }
+            } catch (e) {
+                console.error("Erreur transfert scrutins expirés:", e);
             }
         }
-    }
 
-    function resetWaitingPreview() {
-        document.getElementById('preview-question').textContent = 'Question à venir...';
-        document.getElementById('preview-simple').classList.remove('hidden');
-        document.getElementById('preview-multiple').classList.add('hidden');
-        document.getElementById('preview-options-container').innerHTML = '';
-    }
-
-    function showScreen(screenId) {
-        const screens = ['siege-screen', 'code-screen', 'loading-screen', 'waiting-screen', 'vote-simple-screen', 'vote-multiple-screen', 'voted-screen', 'results-waiting-screen', 'closed-screen'];
-        screens.forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', id !== screenId); });
-        const container = document.getElementById('main-container');
-        container.classList.toggle('landscape', screenId === 'vote-simple-screen');
-
-        const badgeText = siegeNumero ? `Siège n°${siegeNumero}` : '';
-        ['waiting-siege-badge', 'vote-simple-siege-badge', 'vote-multiple-siege-badge', 'voted-siege-badge'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.textContent = badgeText;
-        });
-    }
-
-    function showVoteScreen() {
-        if (!currentVote) return;
-        if (currentVote.mode === 'simple') {
-            document.getElementById('vote-simple-question').textContent = currentVote.question;
-            showScreen('vote-simple-screen');
-        } else {
-            document.getElementById('vote-multiple-question').textContent = currentVote.question;
-            document.getElementById('max-choices-display').textContent = currentVote.maxChoices;
-            document.getElementById('selected-count-display').textContent = '0';
-            const container = document.getElementById('options-container');
-            container.innerHTML = '';
-            currentVote.options.forEach((opt, index) => {
-                const div = document.createElement('div');
-                div.className = 'option multiple';
-                div.dataset.index = index;
-                div.onclick = () => toggleOption(index, div);
-                div.innerHTML = `<div class="option-check"></div><div class="option-text">${escapeHtml(opt)}</div>`;
-                container.appendChild(div);
+        // ============================================================
+        //  3) Écoute de la liste des scrutins ouverts
+        // ============================================================
+        function startScrutinsListener() {
+            if (unsubScrutinsList) unsubScrutinsList();
+            const q = query(collection(db, "scrutins"), orderBy("numero", "asc"));
+            unsubScrutinsList = onSnapshot(q, (snap) => {
+                const scrutins = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                const today = todayISO();
+                const valides = scrutins.filter(s => !s.dateFin || s.dateFin >= today);
+                renderScrutinsList(valides);
+            }, (err) => {
+                console.error("Erreur listener scrutins:", err);
+                $("scrutins-list").innerHTML = `<p style="color:var(--danger);">Erreur : ${err.message}</p>`;
             });
-            updateMultipleUI();
-            showScreen('vote-multiple-screen');
         }
-    }
 
-    function toggleOption(index, element) {
-        if (element.classList.contains('dimmed')) return;
-        const pos = selectedAnswers.indexOf(index);
-        if (pos > -1) {
-            selectedAnswers.splice(pos, 1);
-            element.classList.remove('selected');
-        } else {
-            if (selectedAnswers.length >= currentVote.maxChoices) {
-                const firstIdx = selectedAnswers.shift();
-                document.querySelectorAll('.option').forEach(el => {
-                    if (parseInt(el.dataset.index) === firstIdx) el.classList.remove('selected');
-                });
+        function renderScrutinsList(scrutins) {
+            const container = $("scrutins-list");
+            if (!scrutins.length) {
+                container.innerHTML = `<p style="text-align:center; color:var(--text-light);">Aucun scrutin ouvert pour le moment.</p>`;
+                return;
             }
-            selectedAnswers.push(index);
-            element.classList.add('selected');
+            container.innerHTML = "";
+            for (const s of scrutins) {
+                const el = document.createElement("div");
+                el.className = "scrutin-item";
+                el.onclick = () => openScrutin(s.id);
+                const label = formatDateLabel(s.dateFin);
+                el.innerHTML = `
+                    <div class="flex-between">
+                        <h3>${escapeHtml(s.question || "(Sans question)")}</h3>
+                        <span class="badge info">#${s.numero || s.id}</span>
+                    </div>
+                    <div class="meta">
+                        <span>${s.mode === "multiple" ? "Choix multiples" : "Simple (Pour / Abstention / Contre)"}</span>
+                        <span>${label ? "🗓 " + label : ""}</span>
+                    </div>
+                `;
+                container.appendChild(el);
+            }
         }
-        updateMultipleUI();
-    }
 
-    function updateMultipleUI() {
-        const count = selectedAnswers.length;
-        const max = currentVote.maxChoices;
-        document.getElementById('selected-count-display').textContent = count;
-        document.querySelectorAll('.option').forEach(el => {
-            const idx = parseInt(el.dataset.index);
-            const isSelected = selectedAnswers.includes(idx);
-            if (count >= max && !isSelected) el.classList.add('dimmed');
-            else el.classList.remove('dimmed');
-        });
-    }
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, c => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+            }[c]));
+        }
 
-    function sendVote(answers) {
-        if (!conn || !conn.open) { alert('Connexion perdue.'); return; }
-        if (!siegeNumero) { alert('Numéro de siège manquant.'); return; }
-        conn.send({ type: 'vote', siege: siegeNumero, answers: answers });
-        hasVotedThisRound = true;
-        showScreen('voted-screen');
-    }
+        // Transforme "2026-12-16" en "Séance du mercredi 16 décembre 2026"
+        function formatDateLabel(iso) {
+            if (!iso) return "";
+            try {
+                const d = new Date(iso + "T00:00:00");
+                if (isNaN(d)) return iso;
+                const jours = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+                const mois = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+                return `Séance du ${jours[d.getDay()]} ${d.getDate()} ${mois[d.getMonth()]} ${d.getFullYear()}`;
+            } catch { return iso; }
+        }
 
-    function voteSimple(index) { sendVote([index]); }
-    function submitMultiple() { sendVote(selectedAnswers); }
-    function voteBlank() { sendVote([]); }
+        // ============================================================
+        //  4) Ouvrir un scrutin
+        // ============================================================
+        async function openScrutin(numero) {
+            const snap = await getDoc(doc(db, "scrutins", numero));
+            if (!snap.exists()) {
+                showToast("Ce scrutin n'existe plus ou est déjà clôturé.");
+                backToList();
+                return;
+            }
+            currentScrutin = { id: snap.id, ...snap.data() };
 
-    function updateStatus(text, connected) {
-        const statusText = document.getElementById('status-text');
-        const statusDot = document.getElementById('status-dot');
-        if (statusText) statusText.textContent = text;
-        if (statusDot) statusDot.classList.toggle('connected', connected);
-    }
+            // Mise à jour de l'URL sans recharger
+            const url = new URL(window.location.href);
+            url.searchParams.set("scrutin", numero);
+            history.replaceState({}, "", url);
 
-    function escapeHtml(text) { const div = document.createElement('div'); div.textContent = text; return div.innerHTML; }
+            $("scrutins-section").classList.add("hidden");
+            $("voted-section").classList.add("hidden");
+            $("vote-section").classList.remove("hidden");
 
-    window.onload = init;
-    document.addEventListener('visibilitychange', () => {
-        if (sessionClosed) return;
-        if (!document.hidden && (!conn || !conn.open) && siegeNumero) connectToAdmin();
-    });
-    window.onbeforeunload = () => {
-        if (reconnectInterval) clearInterval(reconnectInterval);
-        if (connectionTimeout) clearTimeout(connectionTimeout);
-    };
-</script>
+            $("vote-numero-badge").textContent = `#${currentScrutin.numero || numero}`;
+            $("vote-question").textContent = currentScrutin.question || "(Sans question)";
+            $("vote-datefin").textContent = currentScrutin.dateFin
+                ? formatDateLabel(currentScrutin.dateFin)
+                : "";
+
+            // Vérifier si ce siège a déjà voté
+            const bulletinRef = doc(db, "votes", numero, "bulletins", String(currentProfile.siege));
+            const bulletinSnap = await getDoc(bulletinRef);
+
+            if (bulletinSnap.exists()) {
+                showVotedRecap(currentScrutin, bulletinSnap.data());
+                return;
+            }
+
+            renderVoteForm(currentScrutin);
+        }
+
+        function renderVoteForm(scrutin) {
+            const form = $("vote-form");
+            form.innerHTML = "";
+
+            if (scrutin.mode === "simple") {
+                for (const opt of ["Pour", "Abstention", "Contre"]) {
+                    const box = document.createElement("label");
+                    box.className = "option-box";
+                    box.innerHTML = `
+                        <input type="radio" name="simple-choice" value="${opt}">
+                        <span>${opt}</span>
+                    `;
+                    box.querySelector("input").addEventListener("change", () => {
+                        form.querySelectorAll(".option-box").forEach(b => b.classList.remove("selected"));
+                        box.classList.add("selected");
+                    });
+                    form.appendChild(box);
+                }
+            } else {
+                const max = scrutin.maxChoices || 1;
+                form.innerHTML = `<p style="font-size:0.85rem; margin-bottom:0.75rem;">Vous pouvez choisir jusqu'à <strong>${max}</strong> option${max > 1 ? "s" : ""}.</p>`;
+                for (const opt of (scrutin.options || [])) {
+                    const box = document.createElement("label");
+                    box.className = "option-box";
+                    box.innerHTML = `
+                        <input type="${max > 1 ? "checkbox" : "radio"}" name="multi-choice" value="${escapeHtml(opt)}">
+                        <span>${escapeHtml(opt)}</span>
+                    `;
+                    box.querySelector("input").addEventListener("change", () => {
+                        const checked = form.querySelectorAll('input[name="multi-choice"]:checked');
+                        if (max > 1 && checked.length > max) {
+                            box.querySelector("input").checked = false;
+                            showToast(`Vous ne pouvez choisir que ${max} options maximum.`);
+                            return;
+                        }
+                        form.querySelectorAll(".option-box").forEach(b => {
+                            const inp = b.querySelector("input");
+                            b.classList.toggle("selected", inp.checked);
+                        });
+                    });
+                    form.appendChild(box);
+                }
+            }
+        }
+
+        // ============================================================
+        //  5) Soumission du vote
+        // ============================================================
+        async function submitVote() {
+            if (!currentScrutin || !currentProfile) return;
+
+            const form = $("vote-form");
+            let payload = null;
+
+            if (currentScrutin.mode === "simple") {
+                const checked = form.querySelector('input[name="simple-choice"]:checked');
+                if (!checked) {
+                    showToast("Veuillez sélectionner une option.");
+                    return;
+                }
+                payload = { choice: checked.value };
+            } else {
+                const checked = [...form.querySelectorAll('input[name="multi-choice"]:checked')];
+                if (!checked.length) {
+                    showToast("Veuillez sélectionner au moins une option.");
+                    return;
+                }
+                payload = { choices: checked.map(i => i.value) };
+            }
+
+            if (!confirm("Confirmez-vous votre vote ? Il ne pourra plus être modifié.")) return;
+
+            $("btn-submit-vote").disabled = true;
+
+            try {
+                const numero = currentScrutin.id;
+                const bulletinRef = doc(db, "votes", numero, "bulletins", String(currentProfile.siege));
+
+                await runTransaction(db, async (tx) => {
+                    const existing = await tx.get(bulletinRef);
+                    if (existing.exists()) {
+                        throw new Error("ALREADY_VOTED");
+                    }
+                    tx.set(bulletinRef, {
+                        ...payload,
+                        siege: currentProfile.siege,
+                        nom: currentProfile.nom || "",
+                        etablissement: currentProfile.etablissement || "",
+                        departement: currentProfile.departement || "",
+                        votedAt: serverTimestamp(),
+                        uid: currentUser.uid
+                    });
+                });
+
+                const freshSnap = await getDoc(bulletinRef);
+                showVotedRecap(currentScrutin, freshSnap.data());
+
+            } catch (e) {
+                if (e.message === "ALREADY_VOTED") {
+                    showToast("Vous avez déjà voté pour ce scrutin.");
+                    const s = await getDoc(doc(db, "votes", currentScrutin.id, "bulletins", String(currentProfile.siege)));
+                    showVotedRecap(currentScrutin, s.data());
+                } else {
+                    console.error(e);
+                    showToast("Erreur lors de l'enregistrement : " + e.message);
+                    $("btn-submit-vote").disabled = false;
+                }
+            }
+        }
+
+        // ============================================================
+        //  6) Affichage du bulletin déjà voté
+        // ============================================================
+        function showVotedRecap(scrutin, bulletin) {
+            $("vote-section").classList.add("hidden");
+            $("voted-section").classList.remove("hidden");
+
+            const recap = $("voted-recap");
+            const rows = [];
+
+            rows.push(`<div class="stat" style="margin-bottom: 1rem;">
+                <div class="stat-value" style="font-size:1rem;">#${scrutin.numero || scrutin.id}</div>
+                <div class="stat-label">${escapeHtml(scrutin.question || "")}</div>
+            </div>`);
+
+            if (scrutin.mode === "simple") {
+                rows.push(`<div class="option-box selected"><span>✓ ${escapeHtml(bulletin.choice || "(vide)")}</span></div>`);
+            } else {
+                rows.push(`<p style="font-weight:600; margin-bottom:0.5rem;">Vos choix :</p>`);
+                for (const c of (bulletin.choices || [])) {
+                    rows.push(`<div class="option-box selected"><span>✓ ${escapeHtml(c)}</span></div>`);
+                }
+            }
+
+            if (bulletin.votedAt?.toDate) {
+                const d = bulletin.votedAt.toDate();
+                rows.push(`<p style="font-size:0.8rem; color:var(--text-light); margin-top:0.75rem;">Enregistré le ${d.toLocaleString("fr-FR")}</p>`);
+            }
+
+            recap.innerHTML = rows.join("");
+        }
+
+        // ============================================================
+        //  7) Navigation
+        // ============================================================
+        function backToList() {
+            currentScrutin = null;
+
+            const url = new URL(window.location.href);
+            url.searchParams.delete("scrutin");
+            history.replaceState({}, "", url);
+
+            $("vote-section").classList.add("hidden");
+            $("voted-section").classList.add("hidden");
+            $("scrutins-section").classList.remove("hidden");
+        }
+
+        function switchTab(tab) {
+            if (tab === "scrutins") {
+                document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+                $("tab-scrutins").classList.add("active");
+            }
+        }
+
+        async function logout() {
+            try {
+                await signOut(auth);
+                window.location.href = "./login.html";
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // Exposition au scope global pour les onclick
+        window.backToList = backToList;
+        window.switchTab = switchTab;
+        window.logout = logout;
+        window.submitVote = submitVote;
+    </script>
 </body>
 </html>
