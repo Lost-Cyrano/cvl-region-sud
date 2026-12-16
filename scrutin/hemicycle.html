@@ -8,11 +8,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
-  /* ===== MASQUAGE DU FORMULAIRE SI MODE RESULTAT ===== */
   body.mode-resultat #importScreen { display: none; }
   body.mode-formulaire #resultScreen { display: none; }
 
-  /* ===== ECRAN D'IMPORTATION ===== */
   #importScreen {
     max-width: 800px; margin: 50px auto; padding: 30px;
     background: #fff; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1);
@@ -30,7 +28,6 @@
   }
   #btnGenerate:hover { background: #13406a; }
 
-  /* ===== TOOLTIP FIXE (CENTRE BAS) ===== */
   .hemicycle-carte-tooltip {
     position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
     pointer-events: none; opacity: 0; transition: opacity 0.15s ease; z-index: 1000; width: 260px;
@@ -42,7 +39,6 @@
     overflow: hidden; position: relative; text-align: center; border: 1px solid #e0e0e0;
   }
 
-  /* ===== AVATAR / INITIALES ===== */
   .acteur-photo {
     position: relative; width: 120px; height: 120px; margin: 15px auto 0 auto;
     border-radius: 50%; background: #e9ecef; display: flex; align-items: center; justify-content: center;
@@ -52,14 +48,12 @@
     font-size: 42px; font-weight: 700; color: #1b558a; letter-spacing: -1px; text-transform: uppercase;
   }
 
-  /* ===== BLOCS NOM / GROUPE ===== */
   .an-bloc { padding: 10px 12px 15px 12px; }
   .an-bloc a { font-size: 15px; font-weight: bold; color: #1b558a; text-decoration: none; display: block; margin-bottom: 4px; }
   .an-bloc span { font-size: 12px; color: #555; }
   #tooltipGroup { padding: 10px; font-weight: bold; font-size: 13px; color: #fff; border-radius: 0 0 12px 12px; }
   #tooltipGroup span { display: block; width: 100%; }
 
-  /* ===== BADGE NUMÉROTÉ ===== */
   .hemicycle-carte-marker { position: absolute; pointer-events: none; z-index: 1001; display: none; }
   .hemicycle-carte-marker-inner {
     width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -67,14 +61,11 @@
     transform: translate(-50%, -50%); color: #fff;
   }
 
-  /* ===== SIÈGES ===== */
   .seat { transition: fill 0.3s ease, opacity 0.3s ease, filter 0.2s ease, stroke 0.3s ease; cursor: pointer; }
   .seat.hidden-seat { fill: transparent !important; stroke: transparent !important; pointer-events: none; opacity: 0; }
   .seat.absent { cursor: default; pointer-events: none; }
   .seat:not(.absent):not(.hidden-seat):hover { stroke: #000; stroke-width: 2; filter: brightness(1.1); }
   .seat.selected { stroke: #000; stroke-width: 2.5; filter: drop-shadow(0 0 4px rgba(0,0,0,0.6)); }
-  
-  /* Sièges vides */
   .seat.vacant { fill: #FFFFFF !important; stroke: #B0B8BF !important; stroke-width: 1 !important; stroke-dasharray: 2 1.5; cursor: default; pointer-events: none; }
 </style>
 </head>
@@ -131,7 +122,6 @@
           <div class="resultat" id="txtResultat">En attente des données...</div>
         </div>
         <div class="actions-buttons" id="actionsButtons">
-          <a href="#compte-rendu" id="btnCompteRendu">Voir le compte rendu de la séance <span class="arrow">➔</span></a>
           <button type="button" class="secondary" id="btnExport">Exporter la page <span class="arrow">➔</span></button>
         </div>
       </div>
@@ -167,7 +157,6 @@
 
     <div class="pdf-links-container" id="pdfLinks">
       <div class="pdf-link-line"><strong>Source de cette page :</strong> <a href="#" id="sourceLink">Chargement...</a></div>
-      <div class="pdf-link-line"><strong>Compte rendu de la séance :</strong> <a href="#compte-rendu" id="compteRenduLink">#compte-rendu</a></div>
     </div>
   </div>
 </div>
@@ -177,7 +166,6 @@
   const BACK_URL = "./back.html";
   const COLORS = { pour: "#206BA7", contre: "#E34051", abstention: "#9FA8AD", absent: "#FFFFFF" };
   
-  // Liste des sièges par rang (du centre vers l'extérieur)
   const SIEGES_PAR_RANG = [18, 24, 30, 32, 40, 48, 54, 54, 68, 70, 82, 80];
 
   const GROUPES_COULEURS = {
@@ -210,17 +198,27 @@
     return `Séance du ${jours[date.getDay()]} ${date.getDate()} ${mois[date.getMonth()]} ${date.getFullYear()}`;
   }
 
+  // URL de la page parente (site principal) si intégré dans une iframe.
+  function getSourceUrl() {
+    const ref = document.referrer;
+    if (ref) {
+      try {
+        const u = new URL(ref);
+        return u.origin + u.pathname + u.search;
+      } catch { /* ignore */ }
+    }
+    return window.location.href.split('?')[0];
+  }
+
   function updateTexts() {
     document.getElementById('displayNumero').textContent = currentData.numero || "???";
     document.getElementById('displayDescription').textContent = `Scrutin public n°${currentData.numero} sur ${currentData.titre}`;
     document.getElementById('displayLegislature').textContent = `Promotion ${getPromotionYear()}`;
     document.getElementById('displayDate').textContent = formatDateFrench(currentData.date);
     
-    const currentUrl = window.location.href.split('?')[0];
+    const currentUrl = getSourceUrl();
     document.getElementById('sourceLink').href = currentUrl;
     document.getElementById('sourceLink').textContent = currentUrl;
-    document.getElementById('compteRenduLink').href = currentUrl + '#compte-rendu';
-    document.getElementById('compteRenduLink').textContent = currentUrl + '#compte-rendu';
   }
 
   function updatePieChart(p, c, a) {
@@ -499,7 +497,6 @@
     }
   });
 
-  // Réception des données via postMessage (page parente)
   window.addEventListener('message', (event) => {
     const msg = event.data;
     if (!msg || typeof msg !== 'object') return;
@@ -513,7 +510,6 @@
     }
   });
 
-  // Signale à la page parente que l'iframe est prête
   function notifyParentReady() {
     try {
       if (window.parent && window.parent !== window) {
