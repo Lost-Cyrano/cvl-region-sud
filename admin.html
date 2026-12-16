@@ -2,21 +2,19 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Administration - Vote</title>
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administration - Scrutins</title>
     <style>
-        :root { --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --text-light: #64748b; --border: #e2e8f0; --success: #10b981; --danger: #ef4444; --warning: #f59e0b; --an: #1b558a; }
+        :root { --primary: #2563eb; --primary-hover: #1d4ed8; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --text-light: #64748b; --border: #e2e8f0; --success: #10b981; --danger: #ef4444; --warning: #f59e0b; }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
         body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 1rem; }
         .container { width: 100%; max-width: 800px; display: flex; flex-direction: column; gap: 1rem; }
         .card { background: var(--card); border-radius: 12px; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid var(--border); }
         h1 { font-size: 1.5rem; margin-bottom: 1rem; text-align: center; }
         h2 { font-size: 1.2rem; margin-bottom: 0.75rem; }
+        h3 { font-size: 1rem; margin-bottom: 0.5rem; }
         p { color: var(--text-light); font-size: 0.9rem; line-height: 1.4; }
+        label { display: block; font-weight: 500; margin-bottom: 0.35rem; color: var(--text); font-size: 0.9rem; }
         button { background: var(--primary); color: white; border: none; padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: background 0.2s; width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
         button:hover:not(:disabled) { background: var(--primary-hover); }
         button:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -28,840 +26,407 @@
         button.success:hover:not(:disabled) { background: #059669; }
         button.outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
         button.outline:hover:not(:disabled) { background: var(--bg); }
+        button.small { width: auto; padding: 0.4rem 0.75rem; font-size: 0.8rem; }
         input, textarea, select { width: 100%; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; margin-bottom: 0.75rem; background: var(--bg); color: var(--text); }
         input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); }
-        .row { display: flex; gap: 0.5rem; align-items: center; }
-        .row > * { flex: 1; }
         .flex-between { display: flex; justify-content: space-between; align-items: center; }
         .hidden { display: none !important; }
-        .qr-hero { display: flex; justify-content: center; padding: 1.5rem; background: white; border-radius: 16px; margin: 1rem 0; }
-        #qrcode { display: flex; justify-content: center; }
-        #qrcode img, #qrcode canvas { width: 280px !important; height: 280px !important; max-width: 100%; }
-        @media (min-width: 600px) { #qrcode img, #qrcode canvas { width: 360px !important; height: 360px !important; } }
-        .session-code-display { text-align: center; padding: 1rem; background: var(--bg); border-radius: 12px; border: 2px dashed var(--border); margin: 1rem 0; }
-        .session-code-label { font-size: 0.85rem; color: var(--text-light); margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.1em; }
-        .session-code-value { font-family: monospace; font-size: 2.5rem; font-weight: 700; color: var(--primary); letter-spacing: 0.3rem; }
-        @media (min-width: 600px) { .session-code-value { font-size: 3.5rem; } }
-        .tabs { display: flex; gap: 0.5rem; background: var(--card); padding: 0.5rem; border-radius: 12px; border: 1px solid var(--border); }
-        .tab { flex: 1; padding: 0.75rem; text-align: center; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem; transition: all 0.15s; border: none; background: transparent; color: var(--text-light); width: auto; margin: 0; }
-        .tab:hover { background: var(--bg); }
-        .tab.active { background: var(--primary); color: white; }
-        .vote-option { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
-        .vote-option input[type="text"] { margin-bottom: 0; flex: 1; }
-        .vote-option button { width: auto; padding: 0.5rem; background: var(--danger); }
-        .result-item { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; border-bottom: 1px solid var(--border); }
-        .result-item:last-child { border-bottom: none; }
-        .result-item.winner { background: #ecfdf5; border-left: 4px solid var(--success); border-radius: 8px; }
-        .result-bar { height: 6px; background: var(--border); border-radius: 3px; margin-top: 0.25rem; overflow: hidden; }
-        .result-bar-fill { height: 100%; background: var(--primary); border-radius: 3px; transition: width 0.3s; }
         .badge { display: inline-block; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+        .badge.info { background: #dbeafe; color: #1e40af; }
         .badge.success { background: #d1fae5; color: #065f46; }
         .badge.warning { background: #fef3c7; color: #92400e; }
-        .badge.info { background: #dbeafe; color: #1e40af; }
-        .stat { text-align: center; padding: 0.75rem; background: var(--bg); border-radius: 8px; }
-        .stat-value { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
-        .stat-label { font-size: 0.8rem; color: var(--text-light); }
-        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem; }
-        @media (max-width: 500px) { .grid-3 { grid-template-columns: 1fr; } }
-        .history-item { padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 0.5rem; cursor: pointer; }
-        .history-item:hover { background: var(--bg); }
-        .history-detail { padding: 0.75rem; background: var(--bg); border-radius: 8px; margin-top: 0.5rem; }
-        .skip-btn { background: transparent; border: none; color: var(--text-light); font-size: 0.75rem; cursor: pointer; text-decoration: underline; padding: 0.25rem; width: auto; }
-        .skip-btn:hover { color: var(--danger); background: transparent; }
+        .scrutin-item { padding: 0.9rem; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 0.75rem; background: var(--card); }
+        .scrutin-item .meta { font-size: 0.8rem; color: var(--text-light); margin-top: 0.4rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+        .scrutin-item .actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+        .option-row { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+        .option-row input { margin-bottom: 0; flex: 1; }
+        .option-row button { width: auto; padding: 0.5rem 0.75rem; background: var(--danger); }
         .toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: var(--text); color: white; padding: 0.75rem 1.5rem; border-radius: 8px; font-size: 0.9rem; z-index: 1000; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
         .toast.show { opacity: 1; }
-        .server-status { font-size: 0.75rem; color: var(--text-light); text-align: center; margin-top: 0.5rem; }
-
-        .hemicycle-wrap {
-            margin: 1.5rem -1.5rem -1.5rem -1.5rem;
-            border-top: 1px solid var(--border);
-            border-radius: 0 0 12px 12px;
-            overflow: hidden;
-            background: #fff;
-        }
-        .hemicycle-wrap.history-mode {
-            margin: 0.75rem 0 0 0;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-        }
-        .hemicycle-frame {
-            display: block;
-            width: 100%;
-            height: 80vh;
-            min-height: 600px;
-            border: 0;
-            background: #fff;
-        }
-        .hemicycle-wrap.history-mode .hemicycle-frame {
-            height: 70vh;
-            min-height: 500px;
-        }
-        #results-section { padding-bottom: 0; }
-        #results-section .results-header { padding-bottom: 1rem; }
-        #election-results { padding-bottom: 1.5rem; }
-        .numero-input-wrap { display: flex; gap: 0.5rem; align-items: flex-end; margin-bottom: 0.75rem; }
-        .numero-input-wrap input { margin-bottom: 0; }
-        .numero-input-wrap label { font-size: 0.85rem; color: var(--text-light); display: block; margin-bottom: 0.25rem; }
-        .siege-info { font-size: 0.8rem; color: var(--text-light); padding: 0.5rem; background: var(--bg); border-radius: 8px; margin-bottom: 0.75rem; }
+        #verify-screen { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; padding: 1rem; text-align: center; }
+        #verify-screen .v-spinner { width: 48px; height: 48px; border: 4px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: vspin 1s linear infinite; margin-bottom: 1rem; }
+        @keyframes vspin { to { transform: rotate(360deg); } }
+        #verify-screen.error .v-spinner { display: none; }
+        #verify-screen .v-error { color: var(--danger); font-size: 0.9rem; margin-top: 0.75rem; max-width: 32rem; word-break: break-word; }
+        .hint { font-size: 0.8rem; color: var(--text-light); margin-top: -0.5rem; margin-bottom: 0.75rem; }
     </style>
 </head>
 <body>
 
-    <div class="container" id="main-container">
-        <div id="home-section" class="card">
-            <h1>Session de vote</h1>
-            <p style="text-align: center; margin-bottom: 1rem;">Scannez ce QR Code ou entrez le code pour rejoindre.</p>
+    <div id="verify-screen">
+        <div class="v-spinner"></div>
+        <p id="verify-status">Vérification de votre session…</p>
+        <p class="v-error" id="verify-error"></p>
+    </div>
 
-            <div class="numero-input-wrap">
-                <div style="flex: 1;">
-                    <label for="start-numero-input">Numéro du premier scrutin de cette session</label>
-                    <input type="number" id="start-numero-input" min="1" value="1" onchange="saveStartNumero()">
-                </div>
-            </div>
-            <p style="font-size: 0.8rem; color: var(--text-light); margin-bottom: 1rem;">
-                Ex. : si le dernier scrutin public était le n°357, saisissez <strong>358</strong> — les votes seront numérotés 0358, 0359, 0360…
-            </p>
+    <div class="container" id="main-container" style="display:none;">
 
-            <div class="siege-info" id="siege-info">Chargement des identités des sièges…</div>
-
-            <div class="qr-hero"><div id="qrcode"></div></div>
-            <div class="session-code-display">
-                <div class="session-code-label">Code de session</div>
-                <div class="session-code-value" id="session-code-display">----</div>
-            </div>
-            <div class="row" style="margin-top: 0.5rem;">
-                <input type="text" id="session-link" readonly value="Génération...">
-                <button class="outline" onclick="copyLink()" style="width: auto; white-space: nowrap;">Copier</button>
-            </div>
-            <div class="flex-between" style="margin-top: 1.5rem; padding: 0.75rem; background: var(--bg); border-radius: 8px;">
-                <span>Connectés : <strong id="connected-count">0</strong></span>
-                <span id="connection-status" class="badge warning">En attente...</span>
-            </div>
-            <div class="server-status" id="server-status">Serveur : initialisation...</div>
-            <button class="success" onclick="openAdmin()" style="margin-top: 1rem;">Ouvrir la session de vote</button>
-        </div>
-
-        <div id="admin-section" class="hidden">
-            <div class="tabs">
-                <button class="tab active" id="tab-create" onclick="switchTab('create')">Créer un vote</button>
-                <button class="tab" id="tab-history" onclick="switchTab('history')">Historique</button>
-            </div>
-            <div id="create-tab-content" style="margin-top: 1rem;">
-                <div id="create-section" class="card">
-                    <h2>Nouveau vote</h2>
-                    <p style="font-size: 0.85rem; color: var(--text-light); margin-bottom: 0.75rem;">Prochain numéro de scrutin : <strong id="next-numero-display">0001</strong></p>
-                    <label>Question</label>
-                    <textarea id="question-input" rows="2" placeholder="Ex: Êtes-vous favorables..." oninput="sendDraft()"></textarea>
-                    <label>Mode de réponse</label>
-                    <select id="vote-mode" onchange="toggleVoteMode(); sendDraft();">
-                        <option value="simple">Simple (Pour / Abstention / Contre)</option>
-                        <option value="multiple">Choix multiples</option>
-                    </select>
-                    <div id="simple-options" class="hidden"><p style="font-size: 0.85rem; color: var(--text-light); padding: 0.5rem 0;">Les options par défaut seront : Pour, Abstention, Contre.</p></div>
-                    <div id="multiple-options" class="hidden">
-                        <label>Nombre de choix maximum par votant</label>
-                        <input type="number" id="max-choices" value="1" min="1" max="20" oninput="sendDraft()">
-                        <label>Options (candidats)</label>
-                        <div id="options-list"></div>
-                        <button class="outline" onclick="addOption()" style="margin-top: 0.5rem;">+ Ajouter une option</button>
-                    </div>
-                    <button onclick="startVote()" style="margin-top: 1rem;">Lancer le vote</button>
+        <!-- En-tête -->
+        <div class="card" style="padding: 1rem;">
+            <div class="flex-between">
+                <div>
+                    <div style="font-weight: 700;">Administration des scrutins</div>
+                    <div style="font-size: 0.8rem; color: var(--text-light);" id="user-email-display">…</div>
                 </div>
-                <div id="vote-section" class="card hidden">
-                    <h2>Vote en cours <span id="vote-numero-badge" class="badge info"></span></h2>
-                    <p id="current-question-display" style="font-weight: 600; margin-bottom: 0.5rem;"></p>
-                    <div class="flex-between">
-                        <span>Votants restants : <strong id="remaining-voters">0</strong></span>
-                        <button class="skip-btn" onclick="skipWaiting()">Sauter l'attente</button>
-                    </div>
-                    <div class="stat" style="margin-top: 1rem;"><div class="stat-value" id="votes-received">0</div><div class="stat-label">Votes reçus</div></div>
-                    <button class="secondary" onclick="showResults()" style="margin-top: 1rem;">Afficher les résultats maintenant</button>
-                </div>
-                <div id="results-section" class="card hidden">
-                    <div class="results-header">
-                        <h2>Résultats <span id="result-numero-badge" class="badge info"></span></h2>
-                        <p id="result-question" style="font-weight: 600;"></p>
-                    </div>
-                    <div class="hemicycle-wrap" id="hemicycle-wrap">
-                        <iframe id="hemicycle-frame" class="hemicycle-frame" src="" frameborder="0"></iframe>
-                    </div>
-                    <div id="election-results" class="hidden">
-                        <div class="grid-3" style="margin-bottom: 1rem;">
-                            <div class="stat"><div class="stat-value" id="total-votes">0</div><div class="stat-label">Suffrages exprimés</div></div>
-                            <div class="stat"><div class="stat-value" id="absolute-majority">0</div><div class="stat-label">Majorité absolue</div></div>
-                            <div class="stat"><div class="stat-value" id="total-voters">0</div><div class="stat-label">Votants</div></div>
-                        </div>
-                        <div id="results-list"></div>
-                    </div>
-                    <button class="success" onclick="newVote()" style="margin-top: 1.5rem;">Créer un nouveau vote</button>
-                </div>
-            </div>
-            <div id="history-tab-content" class="hidden" style="margin-top: 1rem;">
-                <div class="card">
-                    <h2>Historique de la session</h2>
-                    <div id="history-list"></div>
-                    <button class="danger" onclick="closeSessionAndExport()" style="margin-top: 1rem;">Clore la session et télécharger le PDF</button>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button class="outline small" onclick="location.href='./index.html'">Retour au vote</button>
+                    <button class="outline small" onclick="logout()">Déconnexion</button>
                 </div>
             </div>
         </div>
 
-        <div id="closed-section" class="card hidden" style="text-align: center;">
-            <h1>Session close</h1>
-            <p style="margin-bottom: 1rem;">La session de vote a été clôturée et le PDF a été téléchargé.</p>
-            <button onclick="location.reload()" style="margin-top: 1rem;">Nouvelle session</button>
+        <!-- Formulaire de création / édition -->
+        <div id="form-section" class="card">
+            <div class="flex-between" style="margin-bottom: 1rem;">
+                <h2 id="form-title" style="margin: 0;">Nouveau scrutin</h2>
+                <button class="outline small hidden" id="btn-cancel-edit" onclick="cancelEdit()">Annuler la modification</button>
+            </div>
+
+            <label for="question-input">Question</label>
+            <textarea id="question-input" rows="2" placeholder="Ex : Êtes-vous favorable au projet X ?"></textarea>
+
+            <label for="mode-select">Mode de réponse</label>
+            <select id="mode-select" onchange="toggleMode()">
+                <option value="simple">Simple (Pour / Abstention / Contre)</option>
+                <option value="multiple">Choix multiples</option>
+            </select>
+
+            <div id="simple-info" class="hint">
+                Les options seront automatiquement : <strong>Pour</strong>, <strong>Abstention</strong>, <strong>Contre</strong>.
+            </div>
+
+            <div id="multiple-section" class="hidden">
+                <label for="max-choices">Nombre maximum de choix par votant</label>
+                <input type="number" id="max-choices" min="1" max="20" value="1">
+
+                <label>Options (candidats / propositions)</label>
+                <div id="options-list"></div>
+                <button class="outline small" onclick="addOptionRow()" style="margin-top: 0.25rem;">+ Ajouter une option</button>
+            </div>
+
+            <label for="date-fin-input" style="margin-top: 1rem;">Date de fin (dernier jour où l'on peut voter)</label>
+            <input type="date" id="date-fin-input">
+            <div class="hint">Le scrutin sera automatiquement clôturé le lendemain à 00h00.</div>
+
+            <button id="btn-submit" class="success" onclick="saveScrutin()" style="margin-top: 1rem;">Créer le scrutin</button>
         </div>
+
+        <!-- Liste des scrutins existants -->
+        <div class="card">
+            <h2>Scrutins ouverts</h2>
+            <p style="margin-bottom: 1rem;">Cliquez sur « Modifier » pour éditer un scrutin existant.</p>
+            <div id="scrutins-list">
+                <p style="text-align: center; color: var(--text-light);">Chargement…</p>
+            </div>
+        </div>
+
     </div>
     <div id="toast" class="toast"></div>
 
-    <script>
-    // ============ Configuration de base ============
-    const APP_BASE_URL = 'https://vote.honore-romane.fr/';
-    const VOTER_PAGE = APP_BASE_URL + 'index.html';
+    <script type="module">
+        import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+        import {
+            collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
+            onSnapshot, query, orderBy, serverTimestamp, runTransaction
+        } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
-    function appUrl(path) {
-        return APP_BASE_URL.replace(/\/$/, '') + '/' + String(path).replace(/^\//, '');
-    }
+        import { auth, db } from "./config.js";
 
-    // ============ État global ============
-    let peer = null;
-    let connections = new Map();       // peerId -> { conn, siege, voted }
-    let sessionId = null;
-    let displayCode = null;
-    let currentVote = null;
-    let voteHistory = [];
-    let startNumero = 1;
-    let currentNumero = 0;
-    let votes = new Map();             // siege -> answers[]
-    let voteOpen = false;
-    let waitingTimeout = null;
-    let serverIndex = 0;
-    let siegesList = [];               // [{numero, nom}]
+        const $ = (id) => document.getElementById(id);
+        const verifyScreen = $("verify-screen");
+        const mainContainer = $("main-container");
 
-    // ============ Helpers ============
-    function showToast(msg) {
-        const t = document.getElementById('toast');
-        t.textContent = msg;
-        t.classList.add('show');
-        setTimeout(() => t.classList.remove('show'), 2500);
-    }
-    function escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
-    }
-    function pad4(n) { return String(n).padStart(4, '0'); }
+        let currentUser = null;
+        let editingNumero = null; // null = création, sinon numéro du scrutin en cours d'édition
+        let unsubList = null;
 
-    // ============ Chargement config.js depuis la base ============
-    function loadConfigFromBase() {
-        return new Promise((resolve) => {
-            const script = document.createElement('script');
-            script.src = appUrl('config.js');
-            script.onload = () => resolve();
-            script.onerror = () => {
-                console.warn('config.js introuvable à', appUrl('config.js'));
-                window.PEER_CONFIG = window.PEER_CONFIG || {
-                    servers: [{ host: '0.peerjs.com', port: 443, path: '/', secure: true, key: 'peerjs' }],
-                    commonOptions: {}
-                };
-                window.APP_PREFIX = window.APP_PREFIX || 'vote';
-                resolve();
-            };
-            document.head.appendChild(script);
-        });
-    }
+        // ---------- Helpers ----------
+        function showToast(msg) {
+            const t = $("toast");
+            t.textContent = msg;
+            t.classList.add("show");
+            setTimeout(() => t.classList.remove("show"), 2500);
+        }
+        function showVerifyError(msg) {
+            verifyScreen.classList.add("error");
+            $("verify-status").textContent = "Accès impossible";
+            $("verify-error").textContent = msg;
+        }
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, c => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+            }[c]));
+        }
+        function todayISO() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+        }
+        function formatDateLabel(iso) {
+            if (!iso) return "";
+            try {
+                const d = new Date(iso + "T00:00:00");
+                if (isNaN(d)) return iso;
+                const jours = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+                const mois = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+                return `Séance du ${jours[d.getDay()]} ${d.getDate()} ${mois[d.getMonth()]} ${d.getFullYear()}`;
+            } catch { return iso; }
+        }
 
-    // ============ Chargement de la liste des sièges (identités) ============
-    async function loadSiegesList() {
-        try {
-            const res = await fetch(appUrl('data/sieges.json'), { cache: 'no-store' });
-            if (res.ok) {
-                const data = await res.json();
-                if (Array.isArray(data)) {
-                    return data.map(s => {
-                        if (typeof s === 'number') return { numero: s, nom: null };
-                        if (typeof s === 'string') return { numero: parseInt(s, 10) || s, nom: null };
-                        return { numero: s.numero ?? s.siege ?? s.id, nom: s.nom ?? s.name ?? null };
-                    }).filter(s => s.numero !== undefined && s.numero !== null);
-                }
+        // ---------- 1) Auth : redirection vers login si non connecté ----------
+        onAuthStateChanged(auth, async (user) => {
+            if (!user) {
+                const here = window.location.pathname + window.location.search + window.location.hash;
+                window.location.replace(`./login.html?url=${encodeURIComponent(here)}`);
+                return;
             }
-        } catch (e) { /* fallback */ }
-        const fallback = [];
-        for (let i = 1; i <= 30; i++) fallback.push({ numero: i, nom: null });
-        return fallback;
-    }
+            currentUser = user;
 
-    function renderSiegeInfo() {
-        const el = document.getElementById('siege-info');
-        if (!el) return;
-        if (!siegesList || siegesList.length === 0) {
-            el.textContent = 'Aucun siège chargé.';
-            return;
-        }
-        const withNames = siegesList.filter(s => s.nom).length;
-        if (withNames === 0) {
-            el.textContent = `${siegesList.length} sièges chargés (numérotés de ${siegesList[0].numero} à ${siegesList[siegesList.length-1].numero}).`;
-        } else {
-            el.textContent = `${siegesList.length} sièges chargés avec identités.`;
-        }
-    }
+            verifyScreen.style.display = "none";
+            mainContainer.style.display = "flex";
+            $("user-email-display").textContent = user.email || user.uid;
 
-    function getSiegeName(numero) {
-        const s = siegesList.find(x => String(x.numero) === String(numero));
-        return s && s.nom ? s.nom : null;
-    }
-
-    // ============ Initialisation ============
-    async function init() {
-        await loadConfigFromBase();
-        siegesList = await loadSiegesList();
-        renderSiegeInfo();
-
-        // Numéro de départ (localStorage)
-        const saved = localStorage.getItem('vote_start_numero');
-        if (saved) {
-            startNumero = parseInt(saved, 10) || 1;
-            document.getElementById('start-numero-input').value = startNumero;
-        }
-        currentNumero = startNumero;
-        updateNumeroDisplay();
-
-        // Génération du code de session (4 lettres)
-        displayCode = generateSessionCode();
-        sessionId = APP_PREFIX + '-' + displayCode;
-        document.getElementById('session-code-display').textContent = displayCode;
-
-        // Construction du lien votant
-        const link = VOTER_PAGE + '?s=' + displayCode;
-        document.getElementById('session-link').value = link;
-
-        // QR Code
-        new QRCode(document.getElementById('qrcode'), {
-            text: link,
-            width: 280,
-            height: 280,
-            colorDark: '#1e293b',
-            colorLight: '#ffffff',
-            correctLevel: QRCode.CorrectLevel.M
+            // Écoute de la liste des scrutins
+            startScrutinsListener();
         });
 
-        // Connexion PeerJS (admin = hôte)
-        startPeer();
-    }
-
-    function generateSessionCode() {
-        const letters = 'abcdefghijklmnopqrstuvwxyz';
-        let code = '';
-        for (let i = 0; i < 4; i++) code += letters[Math.floor(Math.random() * letters.length)];
-        return code;
-    }
-
-    function updateNumeroDisplay() {
-        const nextNum = currentNumero;
-        const el = document.getElementById('next-numero-display');
-        if (el) el.textContent = pad4(nextNum);
-    }
-
-    function saveStartNumero() {
-        const v = parseInt(document.getElementById('start-numero-input').value, 10);
-        if (!isNaN(v) && v >= 1) {
-            startNumero = v;
-            currentNumero = v;
-            localStorage.setItem('vote_start_numero', String(v));
-            updateNumeroDisplay();
-        }
-    }
-
-    // ============ PeerJS (hôte) ============
-    function startPeer() {
-        const cfg = PEER_CONFIG.servers[serverIndex];
-        document.getElementById('server-status').textContent = `Serveur : ${cfg.host}`;
-
-        if (peer) { try { peer.destroy(); } catch (e) {} }
-        peer = new Peer(sessionId, {
-            ...PEER_CONFIG.commonOptions,
-            host: cfg.host,
-            port: cfg.port,
-            path: cfg.path,
-            secure: cfg.secure,
-            key: cfg.key
-        });
-
-        peer.on('open', (id) => {
-            console.log('Admin Peer ouvert :', id);
-            document.getElementById('connection-status').textContent = 'Session ouverte';
-            document.getElementById('connection-status').className = 'badge success';
-        });
-
-        peer.on('connection', (conn) => {
-            conn.on('open', () => {
-                // On attend le "hello" pour connaître le siège
-                conn.on('data', (data) => handleClientData(conn, data));
+        // ---------- 2) Écoute de la liste ----------
+        function startScrutinsListener() {
+            if (unsubList) unsubList();
+            const q = query(collection(db, "scrutins"), orderBy("numero", "asc"));
+            unsubList = onSnapshot(q, (snap) => {
+                const scrutins = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderScrutinsList(scrutins);
+            }, (err) => {
+                console.error(err);
+                $("scrutins-list").innerHTML = `<p style="color:var(--danger);">Erreur : ${err.message}</p>`;
             });
-            conn.on('close', () => {
-                for (const [pid, c] of connections.entries()) {
-                    if (c.conn === conn) {
-                        connections.delete(pid);
-                        break;
+        }
+
+        function renderScrutinsList(scrutins) {
+            const container = $("scrutins-list");
+            if (!scrutins.length) {
+                container.innerHTML = `<p style="text-align:center; color:var(--text-light);">Aucun scrutin ouvert.</p>`;
+                return;
+            }
+            container.innerHTML = "";
+            for (const s of scrutins) {
+                const el = document.createElement("div");
+                el.className = "scrutin-item";
+                const label = formatDateLabel(s.dateFin);
+                el.innerHTML = `
+                    <div class="flex-between">
+                        <h3>${escapeHtml(s.question || "(Sans question)")}</h3>
+                        <span class="badge info">#${s.numero || s.id}</span>
+                    </div>
+                    <div class="meta">
+                        <span>${s.mode === "multiple" ? `Choix multiples (max ${s.maxChoices || 1})` : "Simple (Pour / Abstention / Contre)"}</span>
+                        <span>${label ? "🗓 " + label : "⚠️ Aucune date de fin"}</span>
+                    </div>
+                    <div class="actions">
+                        <button class="outline small" onclick="editScrutin('${s.id}')">Modifier</button>
+                        <button class="danger small" onclick="deleteScrutin('${s.id}')">Supprimer</button>
+                    </div>
+                `;
+                container.appendChild(el);
+            }
+        }
+
+        // ---------- 3) Gestion du formulaire ----------
+        function resetForm() {
+            editingNumero = null;
+            $("form-title").textContent = "Nouveau scrutin";
+            $("btn-submit").textContent = "Créer le scrutin";
+            $("btn-cancel-edit").classList.add("hidden");
+            $("question-input").value = "";
+            $("mode-select").value = "simple";
+            $("max-choices").value = 1;
+            $("date-fin-input").value = "";
+            $("options-list").innerHTML = "";
+            toggleMode();
+        }
+
+        function cancelEdit() {
+            resetForm();
+        }
+
+        function toggleMode() {
+            const mode = $("mode-select").value;
+            $("simple-info").classList.toggle("hidden", mode !== "simple");
+            $("multiple-section").classList.toggle("hidden", mode !== "multiple");
+            if (mode === "multiple" && $("options-list").children.length === 0) {
+                addOptionRow();
+                addOptionRow();
+            }
+        }
+
+        function addOptionRow(value = "") {
+            const list = $("options-list");
+            const row = document.createElement("div");
+            row.className = "option-row";
+            row.innerHTML = `
+                <input type="text" placeholder="Nom de l'option" value="${escapeHtml(value)}">
+                <button class="danger" onclick="this.parentElement.remove()">✕</button>
+            `;
+            list.appendChild(row);
+        }
+
+        async function editScrutin(numero) {
+            try {
+                const snap = await getDoc(doc(db, "scrutins", numero));
+                if (!snap.exists()) {
+                    showToast("Scrutin introuvable.");
+                    return;
+                }
+                const s = snap.data();
+                editingNumero = numero;
+                $("form-title").textContent = `Modifier le scrutin #${s.numero || numero}`;
+                $("btn-submit").textContent = "Enregistrer les modifications";
+                $("btn-cancel-edit").classList.remove("hidden");
+
+                $("question-input").value = s.question || "";
+                $("mode-select").value = s.mode || "simple";
+                $("date-fin-input").value = s.dateFin || "";
+
+                if (s.mode === "multiple") {
+                    $("max-choices").value = s.maxChoices || 1;
+                    $("options-list").innerHTML = "";
+                    for (const opt of (s.options || [])) {
+                        addOptionRow(opt);
                     }
-                }
-                updateConnectedCount();
-            });
-        });
-
-        peer.on('error', (err) => {
-            console.error('Erreur PeerJS:', err);
-            if (err.type === 'unavailable-id') {
-                // Régénérer un code
-                displayCode = generateSessionCode();
-                sessionId = APP_PREFIX + '-' + displayCode;
-                document.getElementById('session-code-display').textContent = displayCode;
-                const link = VOTER_PAGE + '?s=' + displayCode;
-                document.getElementById('session-link').value = link;
-                document.getElementById('qrcode').innerHTML = '';
-                new QRCode(document.getElementById('qrcode'), {
-                    text: link, width: 280, height: 280,
-                    colorDark: '#1e293b', colorLight: '#ffffff',
-                    correctLevel: QRCode.CorrectLevel.M
-                });
-                startPeer();
-            }
-        });
-    }
-
-    function updateConnectedCount() {
-        document.getElementById('connected-count').textContent = connections.size;
-    }
-
-    // ============ Gestion des messages client ============
-    function handleClientData(conn, data) {
-        if (!data || !data.type) return;
-        switch (data.type) {
-            case 'hello': {
-                const siege = data.siege;
-                // Enregistrer la connexion
-                let peerId = null;
-                for (const [pid, c] of connections.entries()) {
-                    if (c.conn === conn) { peerId = pid; break; }
-                }
-                if (!peerId) peerId = 'siege-' + siege + '-' + Math.random().toString(36).slice(2, 8);
-                connections.set(peerId, { conn, siege, voted: false });
-                updateConnectedCount();
-
-                // Envoyer l'état courant
-                if (voteOpen && currentVote) {
-                    const alreadyVoted = votes.has(siege);
-                    conn.send({ type: 'state', state: 'voting', vote: currentVote, hasVoted: alreadyVoted });
-                } else if (currentVote && !voteOpen) {
-                    conn.send({ type: 'state', state: 'results' });
+                    if ((s.options || []).length === 0) addOptionRow();
                 } else {
-                    conn.send({ type: 'state', state: 'waiting' });
+                    $("max-choices").value = 1;
+                    $("options-list").innerHTML = "";
                 }
+                toggleMode();
 
-                // Si un draft est en cours, l'envoyer
-                const draft = getDraft();
-                if (draft && !voteOpen) conn.send({ type: 'draft', draft });
-                break;
-            }
-            case 'vote': {
-                const siege = data.siege;
-                const answers = Array.isArray(data.answers) ? data.answers : [];
-                if (!voteOpen) {
-                    // Vote hors session ouverte : on ignore
-                    break;
-                }
-                if (!votes.has(siege)) {
-                    votes.set(siege, answers);
-                    for (const c of connections.values()) {
-                        if (c.siege === siege) c.voted = true;
-                    }
-                    updateVoteProgress();
-                }
-                break;
+                // Scroll vers le formulaire
+                $("form-section").scrollIntoView({ behavior: "smooth" });
+            } catch (e) {
+                console.error(e);
+                showToast("Erreur : " + e.message);
             }
         }
-    }
 
-    // ============ Ouverture de la session admin ============
-    function openAdmin() {
-        document.getElementById('home-section').classList.add('hidden');
-        document.getElementById('admin-section').classList.remove('hidden');
-    }
+        // ---------- 4) Création / enregistrement ----------
+        async function saveScrutin() {
+            const question = $("question-input").value.trim();
+            const mode = $("mode-select").value;
+            const dateFin = $("date-fin-input").value;
 
-    function switchTab(tab) {
-        document.getElementById('tab-create').classList.toggle('active', tab === 'create');
-        document.getElementById('tab-history').classList.toggle('active', tab === 'history');
-        document.getElementById('create-tab-content').classList.toggle('hidden', tab !== 'create');
-        document.getElementById('history-tab-content').classList.toggle('hidden', tab !== 'history');
-        if (tab === 'history') renderHistory();
-    }
-
-    // ============ Création de vote ============
-    function toggleVoteMode() {
-        const mode = document.getElementById('vote-mode').value;
-        document.getElementById('simple-options').classList.toggle('hidden', mode !== 'simple');
-        document.getElementById('multiple-options').classList.toggle('hidden', mode !== 'multiple');
-        if (mode === 'multiple') {
-            const list = document.getElementById('options-list');
-            if (list.children.length === 0) {
-                addOption();
-                addOption();
-            }
-        }
-    }
-
-    function addOption() {
-        const list = document.getElementById('options-list');
-        const div = document.createElement('div');
-        div.className = 'vote-option';
-        div.innerHTML = `
-            <input type="text" placeholder="Nom de l'option" oninput="sendDraft()">
-            <button class="danger" onclick="this.parentElement.remove(); sendDraft();">✕</button>
-        `;
-        list.appendChild(div);
-        sendDraft();
-    }
-
-    function getDraft() {
-        const question = document.getElementById('question-input').value.trim();
-        const mode = document.getElementById('vote-mode').value;
-        if (!question && mode === 'simple') return null;
-        const draft = { question, mode };
-        if (mode === 'multiple') {
-            draft.maxChoices = parseInt(document.getElementById('max-choices').value, 10) || 1;
-            draft.options = Array.from(document.querySelectorAll('#options-list input'))
-                .map(i => i.value.trim())
-                .filter(v => v.length > 0);
-        }
-        return draft;
-    }
-
-    function sendDraft() {
-        const draft = getDraft();
-        for (const c of connections.values()) {
-            try { c.conn.send({ type: 'draft', draft }); } catch (e) {}
-        }
-    }
-
-    function startVote() {
-        const draft = getDraft();
-        if (!draft || !draft.question) {
-            showToast('Veuillez saisir une question.');
-            return;
-        }
-        if (draft.mode === 'multiple') {
-            if (!draft.options || draft.options.length === 0) {
-                showToast('Ajoutez au moins une option.');
+            if (!question) { showToast("La question est obligatoire."); return; }
+            if (!dateFin) { showToast("La date de fin est obligatoire."); return; }
+            if (dateFin < todayISO()) {
+                showToast("La date de fin ne peut pas être dans le passé.");
                 return;
             }
-            if (draft.maxChoices < 1 || draft.maxChoices > draft.options.length) {
-                showToast('Le nombre de choix max doit être entre 1 et le nombre d\'options.');
-                return;
+
+            let payload = {
+                question,
+                mode,
+                dateFin
+            };
+
+            if (mode === "simple") {
+                payload.options = []; // options implicites Pour / Abstention / Contre
+                payload.maxChoices = 1;
+            } else {
+                const options = [...$("options-list").querySelectorAll("input")]
+                    .map(i => i.value.trim())
+                    .filter(v => v.length > 0);
+                if (options.length < 2) {
+                    showToast("Il faut au moins 2 options pour un choix multiple.");
+                    return;
+                }
+                const maxChoices = parseInt($("max-choices").value, 10);
+                if (!maxChoices || maxChoices < 1 || maxChoices > options.length) {
+                    showToast("Le nombre maximum de choix est invalide.");
+                    return;
+                }
+                payload.options = options;
+                payload.maxChoices = maxChoices;
+            }
+
+            $("btn-submit").disabled = true;
+
+            try {
+                if (editingNumero) {
+                    // Mise à jour
+                    await updateDoc(doc(db, "scrutins", editingNumero), payload);
+                    showToast("Scrutin modifié.");
+                } else {
+                    // Création → numéro séquentiel via compteur
+                    const numero = await createScrutinWithNumber(payload);
+                    showToast(`Scrutin créé : #${numero}`);
+                }
+                resetForm();
+            } catch (e) {
+                console.error(e);
+                showToast("Erreur : " + e.message);
+            } finally {
+                $("btn-submit").disabled = false;
             }
         }
-        currentVote = {
-            numero: currentNumero,
-            question: draft.question,
-            mode: draft.mode,
-            maxChoices: draft.mode === 'multiple' ? draft.maxChoices : undefined,
-            options: draft.mode === 'multiple' ? draft.options : ['Pour', 'Abstention', 'Contre']
-        };
-        votes.clear();
-        voteOpen = true;
 
-        // Envoyer à tous
-        for (const c of connections.values()) {
-            c.voted = false;
-            try { c.conn.send({ type: 'new_vote', vote: currentVote }); } catch (e) {}
-        }
+        // Création avec numéro auto (transaction sur config/compteur)
+        async function createScrutinWithNumber(payload) {
+            const counterRef = doc(db, "config", "compteur");
+            let numeroFinal = null;
 
-        // UI
-        document.getElementById('create-section').classList.add('hidden');
-        document.getElementById('vote-section').classList.remove('hidden');
-        document.getElementById('vote-numero-badge').textContent = pad4(currentVote.numero);
-        document.getElementById('current-question-display').textContent = currentVote.question;
-        updateVoteProgress();
+            await runTransaction(db, async (tx) => {
+                const snap = await tx.get(counterRef);
+                let last = 0;
+                if (snap.exists()) last = snap.data().lastNumero || 0;
+                const next = last + 1;
+                numeroFinal = String(next).padStart(4, "0");
 
-        // Attente (délai max 5 minutes)
-        const totalVoters = connections.size;
-        if (totalVoters === 0) {
-            showToast('Aucun votant connecté.');
-        } else {
-            waitingTimeout = setTimeout(() => {
-                if (voteOpen) showResults();
-            }, 5 * 60 * 1000);
-        }
-    }
+                // Mettre à jour le compteur
+                tx.set(counterRef, { lastNumero: next }, { merge: true });
 
-    function updateVoteProgress() {
-        const total = connections.size;
-        const received = votes.size;
-        const remaining = Math.max(0, total - received);
-        document.getElementById('votes-received').textContent = received;
-        document.getElementById('remaining-voters').textContent = remaining;
-    }
-
-    function skipWaiting() {
-        if (!voteOpen) return;
-        if (waitingTimeout) clearTimeout(waitingTimeout);
-        showResults();
-    }
-
-    function showResults() {
-        if (!voteOpen) return;
-        voteOpen = false;
-        if (waitingTimeout) clearTimeout(waitingTimeout);
-
-        // Notifier les clients
-        for (const c of connections.values()) {
-            try { c.conn.send({ type: 'results' }); } catch (e) {}
-        }
-
-        document.getElementById('vote-section').classList.add('hidden');
-        document.getElementById('results-section').classList.remove('hidden');
-        document.getElementById('result-numero-badge').textContent = pad4(currentVote.numero);
-        document.getElementById('result-question').textContent = currentVote.question;
-
-        // Calcul des résultats
-        const results = computeResults();
-        renderResults(results);
-
-        // Charger l'hémicycle si disponible
-        const hemicycleUrl = appUrl('scrutins/hemicycle.html') +
-            '?numero=' + encodeURIComponent(pad4(currentVote.numero)) +
-            '&mode=' + encodeURIComponent(currentVote.mode);
-        document.getElementById('hemicycle-frame').src = hemicycleUrl;
-
-        // Sauvegarder dans l'historique
-        voteHistory.push({
-            numero: currentVote.numero,
-            question: currentVote.question,
-            mode: currentVote.mode,
-            options: currentVote.options,
-            maxChoices: currentVote.maxChoices,
-            results: results.byOption,
-            totalVotes: results.totalVotes,
-            totalVoters: results.totalVoters,
-            bySiege: results.bySiege
-        });
-
-        currentNumero++;
-        updateNumeroDisplay();
-    }
-
-    function computeResults() {
-        const bySiege = {};
-        const byOption = currentVote.options.map(() => 0);
-        let totalVotes = 0;
-
-        for (const [siege, answers] of votes.entries()) {
-            const sName = getSiegeName(siege);
-            bySiege[siege] = { answers, nom: sName };
-            if (answers && answers.length > 0) {
-                totalVotes++;
-                answers.forEach(idx => {
-                    if (typeof idx === 'number' && idx >= 0 && idx < byOption.length) {
-                        byOption[idx]++;
-                    }
+                // Créer le scrutin
+                const scrutinRef = doc(db, "scrutins", numeroFinal);
+                tx.set(scrutinRef, {
+                    ...payload,
+                    numero: numeroFinal,
+                    createdAt: serverTimestamp(),
+                    createdBy: currentUser.uid
                 });
-            }
-        }
-
-        return {
-            bySiege,
-            byOption,
-            totalVotes,
-            totalVoters: connections.size
-        };
-    }
-
-    function renderResults(results) {
-        document.getElementById('total-votes').textContent = results.totalVotes;
-        document.getElementById('total-voters').textContent = results.totalVoters;
-        const majority = Math.floor(results.totalVotes / 2) + 1;
-        document.getElementById('absolute-majority').textContent = majority;
-
-        const list = document.getElementById('results-list');
-        list.innerHTML = '';
-        const max = Math.max(1, ...results.byOption);
-        results.byOption.forEach((count, idx) => {
-            const pct = results.totalVotes > 0 ? (count / results.totalVotes * 100) : 0;
-            const winner = count === max && count > 0;
-            const div = document.createElement('div');
-            div.className = 'result-item' + (winner ? ' winner' : '');
-            div.innerHTML = `
-                <div style="flex: 1;">
-                    <div style="font-weight: 600;">${escapeHtml(currentVote.options[idx])}</div>
-                    <div class="result-bar"><div class="result-bar-fill" style="width: ${pct}%"></div></div>
-                </div>
-                <div style="margin-left: 1rem; text-align: right;">
-                    <strong>${count}</strong>
-                    <div style="font-size: 0.8rem; color: var(--text-light);">${pct.toFixed(1)}%</div>
-                </div>
-            `;
-            list.appendChild(div);
-        });
-    }
-
-    function newVote() {
-        document.getElementById('results-section').classList.add('hidden');
-        document.getElementById('create-section').classList.remove('hidden');
-        document.getElementById('question-input').value = '';
-        document.getElementById('vote-mode').value = 'simple';
-        document.getElementById('options-list').innerHTML = '';
-        toggleVoteMode();
-        updateNumeroDisplay();
-
-        // Réinitialiser les clients
-        for (const c of connections.values()) {
-            c.voted = false;
-            try { c.conn.send({ type: 'reset' }); } catch (e) {}
-        }
-    }
-
-    // ============ Historique ============
-    function renderHistory() {
-        const list = document.getElementById('history-list');
-        list.innerHTML = '';
-        if (voteHistory.length === 0) {
-            list.innerHTML = '<p style="text-align:center; color: var(--text-light);">Aucun vote dans l\'historique.</p>';
-            return;
-        }
-        voteHistory.slice().reverse().forEach((v, i) => {
-            const item = document.createElement('div');
-            item.className = 'history-item';
-            item.innerHTML = `
-                <div class="flex-between">
-                    <strong>${pad4(v.numero)} — ${escapeHtml(v.question)}</strong>
-                    <span class="badge info">${v.mode}</span>
-                </div>
-                <div style="font-size: 0.8rem; color: var(--text-light); margin-top: 0.25rem;">
-                    ${v.totalVotes} votant(s) / ${v.totalVoters} connecté(s)
-                </div>
-            `;
-            item.onclick = () => toggleHistoryDetail(item, v);
-            list.appendChild(item);
-        });
-    }
-
-    function toggleHistoryDetail(item, v) {
-        const existing = item.querySelector('.history-detail');
-        if (existing) { existing.remove(); return; }
-        const detail = document.createElement('div');
-        detail.className = 'history-detail';
-        detail.innerHTML = `
-            <div style="margin-bottom: 0.5rem;">
-                ${v.options.map((opt, i) => `<div>${escapeHtml(opt)} : <strong>${v.results[i] || 0}</strong></div>`).join('')}
-            </div>
-            <div class="hemicycle-wrap history-mode">
-                <iframe class="hemicycle-frame" src="${appUrl('scrutins/hemicycle.html')}?numero=${encodeURIComponent(pad4(v.numero))}&mode=${encodeURIComponent(v.mode)}" frameborder="0"></iframe>
-            </div>
-        `;
-        item.appendChild(detail);
-    }
-
-    // ============ Clôture & PDF ============
-    async function closeSessionAndExport() {
-        if (!confirm('Clore la session et télécharger le PDF ?')) return;
-
-        // Notifier les clients
-        for (const c of connections.values()) {
-            try { c.conn.send({ type: 'close' }); } catch (e) {}
-        }
-
-        // Générer le PDF
-        try {
-            await generatePdf();
-        } catch (e) {
-            console.error('Erreur PDF:', e);
-            showToast('Erreur lors de la génération du PDF.');
-        }
-
-        // UI
-        document.getElementById('admin-section').classList.add('hidden');
-        document.getElementById('closed-section').classList.remove('hidden');
-
-        // Fermer PeerJS
-        setTimeout(() => {
-            if (peer) { try { peer.destroy(); } catch (e) {} }
-        }, 500);
-    }
-
-    async function generatePdf() {
-        const { jsPDF } = window.jspdf;
-        const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
-        const pageW = 210, pageH = 297;
-        const margin = 15;
-        let y = margin;
-
-        // Titre
-        pdf.setFontSize(18);
-        pdf.text('Procès-verbal de session de vote', pageW / 2, y, { align: 'center' });
-        y += 10;
-        pdf.setFontSize(11);
-        pdf.text(`Code de session : ${displayCode}`, pageW / 2, y, { align: 'center' });
-        y += 6;
-        pdf.text(`Date : ${new Date().toLocaleString('fr-FR')}`, pageW / 2, y, { align: 'center' });
-        y += 10;
-
-        // Liste des votes
-        for (const v of voteHistory) {
-            if (y > pageH - 60) { pdf.addPage(); y = margin; }
-            pdf.setFontSize(13);
-            pdf.text(`Scrutin n°${pad4(v.numero)}`, margin, y); y += 6;
-            pdf.setFontSize(10);
-            const qLines = pdf.splitTextToSize(v.question, pageW - 2 * margin);
-            pdf.text(qLines, margin, y);
-            y += qLines.length * 5 + 2;
-
-            pdf.setFontSize(10);
-            pdf.text(`Votants : ${v.totalVotes} / ${v.totalVoters}`, margin, y); y += 5;
-            v.options.forEach((opt, i) => {
-                const count = v.results[i] || 0;
-                const pct = v.totalVotes > 0 ? (count / v.totalVotes * 100).toFixed(1) : '0.0';
-                pdf.text(`- ${opt} : ${count} (${pct}%)`, margin + 4, y);
-                y += 5;
             });
-            y += 4;
+
+            return numeroFinal;
         }
 
-        // Détail par siège (dernier scrutin uniquement pour rester lisible)
-        if (voteHistory.length > 0) {
-            const last = voteHistory[voteHistory.length - 1];
-            if (y > pageH - 60) { pdf.addPage(); y = margin; }
-            pdf.setFontSize(13);
-            pdf.text(`Détail par siège — scrutin n°${pad4(last.numero)}`, margin, y); y += 6;
-            pdf.setFontSize(9);
-            const sieges = Object.keys(last.bySiege).map(Number).sort((a, b) => a - b);
-            for (const s of sieges) {
-                if (y > pageH - 20) { pdf.addPage(); y = margin; }
-                const info = last.bySiege[s];
-                const nom = info.nom ? ` (${info.nom})` : '';
-                const answers = info.answers.length === 0
-                    ? 'Vote blanc / Abstention'
-                    : info.answers.map(i => last.options[i]).join(', ');
-                pdf.text(`Siège n°${s}${nom} : ${answers}`, margin + 2, y);
-                y += 5;
+        // ---------- 5) Suppression ----------
+        async function deleteScrutin(numero) {
+            if (!confirm(`Supprimer définitivement le scrutin #${numero} ?\nLes bulletins déjà enregistrés ne seront pas supprimés.`)) return;
+            try {
+                await deleteDoc(doc(db, "scrutins", numero));
+                showToast(`Scrutin #${numero} supprimé.`);
+                if (editingNumero === numero) resetForm();
+            } catch (e) {
+                console.error(e);
+                showToast("Erreur : " + e.message);
             }
         }
 
-        pdf.save(`PV-vote-${displayCode}.pdf`);
-    }
-
-    // ============ Utilitaires ============
-    function copyLink() {
-        const input = document.getElementById('session-link');
-        input.select();
-        input.setSelectionRange(0, 99999);
-        try {
-            document.execCommand('copy');
-            showToast('Lien copié.');
-        } catch (e) {
-            navigator.clipboard.writeText(input.value).then(() => showToast('Lien copié.'));
+        // ---------- 6) Déconnexion ----------
+        async function logout() {
+            try {
+                await signOut(auth);
+                window.location.href = "./login.html";
+            } catch (e) {
+                console.error(e);
+            }
         }
-    }
 
-    // ============ Démarrage ============
-    window.addEventListener('DOMContentLoaded', init);
+        // Exposition au scope global pour les onclick
+        window.editScrutin = editScrutin;
+        window.deleteScrutin = deleteScrutin;
+        window.saveScrutin = saveScrutin;
+        window.cancelEdit = cancelEdit;
+        window.addOptionRow = addOptionRow;
+        window.toggleMode = toggleMode;
+        window.logout = logout;
     </script>
 </body>
 </html>
