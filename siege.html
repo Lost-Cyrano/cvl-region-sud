@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8" />
-<title>Hémicycle – réduction du nombre de sièges</title>
+<title>Hémicycle – redimensionnement des sièges</title>
 <style>
   :root { color-scheme: light dark; }
   body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; }
@@ -23,7 +23,7 @@
 </head>
 <body>
 
-<h1>Hémicycle – réduction du nombre de sièges</h1>
+<h1>Hémicycle – redimensionnement des sièges</h1>
 
 <div class="bar">
   <label>URL du JSON :
@@ -40,6 +40,10 @@
     <input id="countNum" type="number" min="1" max="2000" value="100" />
   </label>
   <input id="countRange" type="range" min="1" max="2000" value="100" />
+  <label>Facteur d’échelle manuel :
+    <input id="scaleNum" type="number" step="0.05" min="0.1" max="20" value="2.45" />
+  </label>
+  <label><input id="autoScale" type="checkbox" checked /> auto (√(N₀/N))</label>
   <button id="download" disabled>Télécharger le nouveau JSON</button>
   <span id="status">En attente du fichier…</span>
 </div>
@@ -50,7 +54,7 @@
     <svg id="svgOrig" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
   </div>
   <div class="panel">
-    <h2>Aperçu modifié (<span id="newCount">0</span> sièges)</h2>
+    <h2>Aperçu modifié (<span id="newCount">0</span> sièges, échelle ×<span id="scaleShown">1</span>)</h2>
     <svg id="svgNew" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
   </div>
 </div>
@@ -59,11 +63,9 @@
 /* ---------- Utilitaires ---------- */
 const $ = (id) => document.getElementById(id);
 
-/* Parse un "path d" SVG en une liste de sous-chemins (commandes + points).
-   On ne gère que M, L, l, H, h, V, v, Z, z, C, c, S, s, Q, q, T, t, A, a
-   — suffisant pour les chemins fournis (M, l, L, z, etc.). */
+/* Parse un "path d" SVG en commandes. Gère M, L, H, V, C, S, Q, T, A, Z
+   (absolues et relatives). Suffisant pour les chemins fournis. */
 function parsePath(d) {
-  // Tokenisation simple
   const tokens = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [];
   const cmds = [];
   let i = 0;
@@ -71,23 +73,18 @@ function parsePath(d) {
   while (i < tokens.length) {
     const t = tokens[i];
     if (isCmd(t)) {
-      const cmd = t;
-      i++;
+      const cmd = t; i++;
       const args = [];
       while (i < tokens.length && !isCmd(tokens[i])) {
-        args.push(parseFloat(tokens[i]));
-        i++;
+        args.push(parseFloat(tokens[i])); i++;
       }
       cmds.push({ cmd, args });
-    } else {
-      // Commande implicite : on réutilise la précédente (rare ici)
-      i++;
-    }
+    } else { i++; }
   }
   return cmds;
 }
 
-/* Extrait tous les points (x,y) absolus d'un chemin pour calculer la bbox. */
+/* Points absolus d'un chemin (pour bbox et centre). */
 function pathPoints(d) {
   const cmds = parsePath(d);
   let x = 0, y = 0, sx = 0, sy = 0;
@@ -134,9 +131,7 @@ function pathPoints(d) {
         pts.push([x2,y2]);
         x = x2; y = y2;
       }
-    } else if (C === 'Z') {
-      x = sx; y = sy;
-    }
+    } else if (C === 'Z') { x = sx; y = sy; }
   }
   return pts;
 }
@@ -155,26 +150,30 @@ function bboxOfPaths(paths) {
   return { minX, minY, maxX, maxY, w: maxX-minX, h: maxY-minY };
 }
 
-/* Centre d'un chemin (moyenne des points) — sert à trier/sélectionner */
-function centroid(d) {
-  const pts = pathPoints(d);
-  if (!pts.length) return [0,0];
-  let sx = 0, sy = 0;
-  for (const [x,y] of pts) { sx += x; sy += y; }
-  return [sx/pts.length, sy/pts.length];
+/* Centre (bbox) d'un chemin */
+function bboxOfOne(d) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [x, y] of pathPoints(d)) {
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+  return { minX, minY, maxX, maxY,
+           cx: (minX+maxX)/2, cy: (minY+maxY)/2,
+           w: maxX-minX, h: maxY-minY };
 }
 
-/* Applique une transformation affine (échelle + translation) à un chemin SVG.
-   On transforme les coordonnées absolues des commandes M/L/C/Q/S/T/A/H/V.
-   Pour rester simple et fidèle, on reconstruit le chemin en coordonnées absolues. */
-function transformPath(d, scale, tx, ty, cx, cy) {
-  // Transformation : p' = (p - c) * scale + c + t   (c = centre de l'enveloppe)
+/* Transforme un chemin SVG par homothétie de facteur `scale` autour d'un centre (cx,cy).
+   On convertit tout en coordonnées absolues pour éviter les problèmes de commandes
+   relatives après mise à l'échelle. */
+function scalePathAround(d, scale, cx, cy) {
   const cmds = parsePath(d);
   let x = 0, y = 0, sx = 0, sy = 0;
   const out = [];
   const f = (px, py) => [
-    (px - cx) * scale + cx + tx,
-    (py - cy) * scale + cy + ty
+    (px - cx) * scale + cx,
+    (py - cy) * scale + cy
   ];
   const fmt = (n) => (Math.round(n * 1000) / 1000).toString();
 
@@ -245,20 +244,17 @@ function transformPath(d, scale, tx, ty, cx, cy) {
   return out.join(' ');
 }
 
-/* Sélection régulière de N éléments dans un tableau, en préservant l'ordre
-   (utilise un échantillonnage régulier type Bresenham). */
+/* Sélection régulière de N éléments */
 function selectRegular(arr, n) {
   if (n >= arr.length) return arr.slice();
   if (n <= 0) return [];
   const out = [];
   const step = arr.length / n;
-  for (let i = 0; i < n; i++) {
-    out.push(arr[Math.floor(i * step)]);
-  }
+  for (let i = 0; i < n; i++) out.push(arr[Math.floor(i * step)]);
   return out;
 }
 
-/* Rendu SVG d'une liste de chemins, avec viewBox calculée */
+/* Rendu SVG */
 function render(svg, paths, viewBox) {
   svg.innerHTML = '';
   const [vx, vy, vw, vh] = viewBox;
@@ -287,9 +283,7 @@ async function loadFromUrl(url) {
     const data = await r.json();
     if (!Array.isArray(data)) throw new Error('Le JSON doit être un tableau');
     onLoaded(data);
-  } catch (e) {
-    setStatus('Erreur : ' + e.message);
-  }
+  } catch (e) { setStatus('Erreur : ' + e.message); }
 }
 
 function loadFromFile(file) {
@@ -299,9 +293,7 @@ function loadFromFile(file) {
       const data = JSON.parse(fr.result);
       if (!Array.isArray(data)) throw new Error('Le JSON doit être un tableau');
       onLoaded(data);
-    } catch (e) {
-      setStatus('Erreur : ' + e.message);
-    }
+    } catch (e) { setStatus('Erreur : ' + e.message); }
   };
   fr.readAsText(file);
 }
@@ -315,7 +307,9 @@ function onLoaded(data) {
   if (+$('countNum').value > originalPaths.length) {
     $('countNum').value = originalPaths.length;
   }
-  // Aperçu original : on utilise la bbox + marge
+  // Facteur auto initial
+  updateAutoScale();
+  // ViewBox = bbox originale + petite marge
   const pad = Math.max(originalBBox.w, originalBBox.h) * 0.02;
   const vb = [
     originalBBox.minX - pad,
@@ -330,6 +324,16 @@ function onLoaded(data) {
   setStatus(`${originalPaths.length} sièges chargés.`);
 }
 
+/* Met à jour le facteur d'échelle auto en fonction du nombre de sièges */
+function updateAutoScale() {
+  if (!$('autoScale').checked) return;
+  const n = Math.max(1, parseInt($('countNum').value, 10) || 100);
+  const n0 = originalPaths.length || 1;
+  const scale = Math.sqrt(n0 / n);
+  $('scaleNum').value = (Math.round(scale * 1000) / 1000);
+  $('scaleShown').textContent = $('scaleNum').value;
+}
+
 /* ---------- Recalcul en temps réel ---------- */
 function recompute() {
   if (!originalPaths.length) return;
@@ -337,34 +341,19 @@ function recompute() {
     originalPaths.length,
     parseInt($('countNum').value, 10) || 100
   ));
+  updateAutoScale();
+  const scale = Math.max(0.05, parseFloat($('scaleNum').value) || 1);
+  $('scaleShown').textContent = (Math.round(scale * 1000) / 1000);
 
-  // Sélection régulière
   const selected = selectRegular(originalPaths, n);
 
-  // Mise à l'échelle : on veut que les N sièges sélectionnés, agrandis,
-  // occupent la même enveloppe que l'original.
-  // Calcul de la bbox des sièges sélectionnés AVANT agrandissement.
-  const selBBox = bboxOfPaths(selected);
-  // Facteur d'échelle approximatif : racine carrée du ratio de nombre de sièges
-  // (surface occupée par les sièges ×3 en linéaire ≈ sqrt(600/100)=~2.45).
-  // Mais on veut que l'enveloppe globale reste identique : on centre et on
-  // applique un facteur qui rapproche la bbox sélectionnée de la bbox originale.
-  const scaleX = originalBBox.w / (selBBox.w || 1);
-  const scaleY = originalBBox.h / (selBBox.h || 1);
-  const scale = Math.min(scaleX, scaleY) * 0.98; // marge de sécurité
+  // Chaque siège conservé est agrandi AUTOUR DE SON PROPRE CENTRE.
+  // On calcule le centre à partir de sa bbox.
+  currentNewPaths = selected.map(d => {
+    const b = bboxOfOne(d);
+    return scalePathAround(d, scale, b.cx, b.cy);
+  });
 
-  // Centre de l'enveloppe originale et de la sélection
-  const cx = originalBBox.minX + originalBBox.w/2;
-  const cy = originalBBox.minY + originalBBox.h/2;
-  const scx = selBBox.minX + selBBox.w/2;
-  const scy = selBBox.minY + selBBox.h/2;
-  const tx = cx - scx;
-  const ty = cy - scy;
-
-  // Transformation de chaque chemin sélectionné
-  currentNewPaths = selected.map(d => transformPath(d, scale, tx, ty, scx, scy));
-
-  // Rendu
   const vb = JSON.parse($('svgOrig').dataset.vb);
   render($('svgNew'), currentNewPaths, vb);
   $('newCount').textContent = currentNewPaths.length;
@@ -393,6 +382,7 @@ $('file').addEventListener('change', (e) => {
 });
 $('countRange').addEventListener('input', (e) => {
   $('countNum').value = e.target.value;
+  updateAutoScale();
   recompute();
 });
 $('countNum').addEventListener('input', (e) => {
@@ -400,6 +390,15 @@ $('countNum').addEventListener('input', (e) => {
   if (isNaN(v)) return;
   v = Math.max(1, Math.min(originalPaths.length || 1, v));
   $('countRange').value = v;
+  updateAutoScale();
+  recompute();
+});
+$('scaleNum').addEventListener('input', () => {
+  $('autoScale').checked = false;
+  recompute();
+});
+$('autoScale').addEventListener('change', () => {
+  updateAutoScale();
   recompute();
 });
 $('download').addEventListener('click', download);
