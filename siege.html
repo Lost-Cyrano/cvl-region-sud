@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>Hémicycle – réduction du nombre de sièges</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; }
+  h1 { font-size: 1.2rem; margin: 0 0 12px; }
+  .bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .bar label { font-size: .9rem; }
+  input[type="text"] { min-width: 320px; padding: 4px 6px; }
+  input[type="number"] { width: 80px; padding: 4px 6px; }
+  input[type="range"] { width: 260px; }
+  button { padding: 6px 12px; cursor: pointer; }
+  #status { font-size: .85rem; opacity: .8; }
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .panel { border: 1px solid #8884; border-radius: 8px; padding: 8px; }
+  .panel h2 { font-size: .95rem; margin: 0 0 6px; }
+  svg { width: 100%; height: auto; display: block; background: #fafafa; border-radius: 6px; }
+  @media (max-width: 900px) { .panels { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<h1>Hémicycle – réduction du nombre de sièges</h1>
+
+<div class="bar">
+  <label>URL du JSON :
+    <input id="url" type="text" placeholder="https://.../seatPaths.json" />
+  </label>
+  <button id="loadUrl">Charger l’URL</button>
+  <label>ou fichier local :
+    <input id="file" type="file" accept=".json,application/json" />
+  </label>
+</div>
+
+<div class="bar">
+  <label>Nombre de sièges :
+    <input id="countNum" type="number" min="1" max="2000" value="100" />
+  </label>
+  <input id="countRange" type="range" min="1" max="2000" value="100" />
+  <button id="download" disabled>Télécharger le nouveau JSON</button>
+  <span id="status">En attente du fichier…</span>
+</div>
+
+<div class="panels">
+  <div class="panel">
+    <h2>Aperçu original (<span id="origCount">0</span> sièges)</h2>
+    <svg id="svgOrig" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+  <div class="panel">
+    <h2>Aperçu modifié (<span id="newCount">0</span> sièges)</h2>
+    <svg id="svgNew" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+</div>
+
+<script>
+/* ---------- Utilitaires ---------- */
+const $ = (id) => document.getElementById(id);
+
+/* Parse un "path d" SVG en une liste de sous-chemins (commandes + points).
+   On ne gère que M, L, l, H, h, V, v, Z, z, C, c, S, s, Q, q, T, t, A, a
+   — suffisant pour les chemins fournis (M, l, L, z, etc.). */
+function parsePath(d) {
+  // Tokenisation simple
+  const tokens = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [];
+  const cmds = [];
+  let i = 0;
+  const isCmd = (t) => /^[a-zA-Z]$/.test(t);
+  while (i < tokens.length) {
+    const t = tokens[i];
+    if (isCmd(t)) {
+      const cmd = t;
+      i++;
+      const args = [];
+      while (i < tokens.length && !isCmd(tokens[i])) {
+        args.push(parseFloat(tokens[i]));
+        i++;
+      }
+      cmds.push({ cmd, args });
+    } else {
+      // Commande implicite : on réutilise la précédente (rare ici)
+      i++;
+    }
+  }
+  return cmds;
+}
+
+/* Extrait tous les points (x,y) absolus d'un chemin pour calculer la bbox. */
+function pathPoints(d) {
+  const cmds = parsePath(d);
+  let x = 0, y = 0, sx = 0, sy = 0;
+  const pts = [];
+  for (const { cmd, args } of cmds) {
+    const rel = cmd === cmd.toLowerCase();
+    const C = cmd.toUpperCase();
+    if (C === 'M' || C === 'L' || C === 'T') {
+      for (let k = 0; k < args.length; k += 2) {
+        const nx = rel ? x + args[k] : args[k];
+        const ny = rel ? y + args[k+1] : args[k+1];
+        x = nx; y = ny;
+        if (C === 'M' && k === 0) { sx = x; sy = y; }
+        pts.push([x, y]);
+      }
+    } else if (C === 'H') {
+      for (const a of args) { x = rel ? x + a : a; pts.push([x, y]); }
+    } else if (C === 'V') {
+      for (const a of args) { y = rel ? y + a : a; pts.push([x, y]); }
+    } else if (C === 'C') {
+      for (let k = 0; k < args.length; k += 6) {
+        const x1 = rel ? x + args[k]   : args[k];
+        const y1 = rel ? y + args[k+1] : args[k+1];
+        const x2 = rel ? x + args[k+2] : args[k+2];
+        const y2 = rel ? y + args[k+3] : args[k+3];
+        const x3 = rel ? x + args[k+4] : args[k+4];
+        const y3 = rel ? y + args[k+5] : args[k+5];
+        pts.push([x1,y1],[x2,y2],[x3,y3]);
+        x = x3; y = y3;
+      }
+    } else if (C === 'Q' || C === 'S') {
+      for (let k = 0; k < args.length; k += 4) {
+        const x1 = rel ? x + args[k]   : args[k];
+        const y1 = rel ? y + args[k+1] : args[k+1];
+        const x2 = rel ? x + args[k+2] : args[k+2];
+        const y2 = rel ? y + args[k+3] : args[k+3];
+        pts.push([x1,y1],[x2,y2]);
+        x = x2; y = y2;
+      }
+    } else if (C === 'A') {
+      for (let k = 0; k < args.length; k += 7) {
+        const x2 = rel ? x + args[k+5] : args[k+5];
+        const y2 = rel ? y + args[k+6] : args[k+6];
+        pts.push([x2,y2]);
+        x = x2; y = y2;
+      }
+    } else if (C === 'Z') {
+      x = sx; y = sy;
+    }
+  }
+  return pts;
+}
+
+/* BBox d'un ensemble de chemins */
+function bboxOfPaths(paths) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const d of paths) {
+    for (const [x, y] of pathPoints(d)) {
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  return { minX, minY, maxX, maxY, w: maxX-minX, h: maxY-minY };
+}
+
+/* Centre d'un chemin (moyenne des points) — sert à trier/sélectionner */
+function centroid(d) {
+  const pts = pathPoints(d);
+  if (!pts.length) return [0,0];
+  let sx = 0, sy = 0;
+  for (const [x,y] of pts) { sx += x; sy += y; }
+  return [sx/pts.length, sy/pts.length];
+}
+
+/* Applique une transformation affine (échelle + translation) à un chemin SVG.
+   On transforme les coordonnées absolues des commandes M/L/C/Q/S/T/A/H/V.
+   Pour rester simple et fidèle, on reconstruit le chemin en coordonnées absolues. */
+function transformPath(d, scale, tx, ty, cx, cy) {
+  // Transformation : p' = (p - c) * scale + c + t   (c = centre de l'enveloppe)
+  const cmds = parsePath(d);
+  let x = 0, y = 0, sx = 0, sy = 0;
+  const out = [];
+  const f = (px, py) => [
+    (px - cx) * scale + cx + tx,
+    (py - cy) * scale + cy + ty
+  ];
+  const fmt = (n) => (Math.round(n * 1000) / 1000).toString();
+
+  for (const { cmd, args } of cmds) {
+    const rel = cmd === cmd.toLowerCase();
+    const C = cmd.toUpperCase();
+    if (C === 'M' || C === 'L' || C === 'T') {
+      for (let k = 0; k < args.length; k += 2) {
+        const nx = rel ? x + args[k] : args[k];
+        const ny = rel ? y + args[k+1] : args[k+1];
+        const [px, py] = f(nx, ny);
+        out.push(`${out.length === 0 || C === 'M' ? 'M' : 'L'}${fmt(px)} ${fmt(py)}`);
+        x = nx; y = ny;
+        if (C === 'M' && k === 0) { sx = x; sy = y; }
+      }
+    } else if (C === 'H') {
+      for (const a of args) {
+        x = rel ? x + a : a;
+        const [px, py] = f(x, y);
+        out.push(`L${fmt(px)} ${fmt(py)}`);
+      }
+    } else if (C === 'V') {
+      for (const a of args) {
+        y = rel ? y + a : a;
+        const [px, py] = f(x, y);
+        out.push(`L${fmt(px)} ${fmt(py)}`);
+      }
+    } else if (C === 'C') {
+      for (let k = 0; k < args.length; k += 6) {
+        const x1 = rel ? x + args[k]   : args[k];
+        const y1 = rel ? y + args[k+1] : args[k+1];
+        const x2 = rel ? x + args[k+2] : args[k+2];
+        const y2 = rel ? y + args[k+3] : args[k+3];
+        const x3 = rel ? x + args[k+4] : args[k+4];
+        const y3 = rel ? y + args[k+5] : args[k+5];
+        const [p1x,p1y] = f(x1,y1);
+        const [p2x,p2y] = f(x2,y2);
+        const [p3x,p3y] = f(x3,y3);
+        out.push(`C${fmt(p1x)} ${fmt(p1y)} ${fmt(p2x)} ${fmt(p2y)} ${fmt(p3x)} ${fmt(p3y)}`);
+        x = x3; y = y3;
+      }
+    } else if (C === 'Q' || C === 'S') {
+      for (let k = 0; k < args.length; k += 4) {
+        const x1 = rel ? x + args[k]   : args[k];
+        const y1 = rel ? y + args[k+1] : args[k+1];
+        const x2 = rel ? x + args[k+2] : args[k+2];
+        const y2 = rel ? y + args[k+3] : args[k+3];
+        const [p1x,p1y] = f(x1,y1);
+        const [p2x,p2y] = f(x2,y2);
+        out.push(`${C}${fmt(p1x)} ${fmt(p1y)} ${fmt(p2x)} ${fmt(p2y)}`);
+        x = x2; y = y2;
+      }
+    } else if (C === 'A') {
+      for (let k = 0; k < args.length; k += 7) {
+        const rx = args[k] * scale, ry = args[k+1] * scale;
+        const rot = args[k+2], large = args[k+3], sweep = args[k+4];
+        const x2 = rel ? x + args[k+5] : args[k+5];
+        const y2 = rel ? y + args[k+6] : args[k+6];
+        const [p2x,p2y] = f(x2,y2);
+        out.push(`A${fmt(rx)} ${fmt(ry)} ${rot} ${large} ${sweep} ${fmt(p2x)} ${fmt(p2y)}`);
+        x = x2; y = y2;
+      }
+    } else if (C === 'Z') {
+      out.push('Z');
+      x = sx; y = sy;
+    }
+  }
+  return out.join(' ');
+}
+
+/* Sélection régulière de N éléments dans un tableau, en préservant l'ordre
+   (utilise un échantillonnage régulier type Bresenham). */
+function selectRegular(arr, n) {
+  if (n >= arr.length) return arr.slice();
+  if (n <= 0) return [];
+  const out = [];
+  const step = arr.length / n;
+  for (let i = 0; i < n; i++) {
+    out.push(arr[Math.floor(i * step)]);
+  }
+  return out;
+}
+
+/* Rendu SVG d'une liste de chemins, avec viewBox calculée */
+function render(svg, paths, viewBox) {
+  svg.innerHTML = '';
+  const [vx, vy, vw, vh] = viewBox;
+  svg.setAttribute('viewBox', `${vx} ${vy} ${vw} ${vh}`);
+  for (const d of paths) {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('fill', '#4a90d9');
+    p.setAttribute('stroke', '#1c3d5a');
+    p.setAttribute('stroke-width', '0.3');
+    svg.appendChild(p);
+  }
+}
+
+/* ---------- État global ---------- */
+let originalPaths = [];
+let originalBBox = null;
+let currentNewPaths = [];
+
+/* ---------- Chargement ---------- */
+async function loadFromUrl(url) {
+  setStatus('Chargement…');
+  try {
+    const r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    if (!Array.isArray(data)) throw new Error('Le JSON doit être un tableau');
+    onLoaded(data);
+  } catch (e) {
+    setStatus('Erreur : ' + e.message);
+  }
+}
+
+function loadFromFile(file) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const data = JSON.parse(fr.result);
+      if (!Array.isArray(data)) throw new Error('Le JSON doit être un tableau');
+      onLoaded(data);
+    } catch (e) {
+      setStatus('Erreur : ' + e.message);
+    }
+  };
+  fr.readAsText(file);
+}
+
+function onLoaded(data) {
+  originalPaths = data;
+  originalBBox = bboxOfPaths(originalPaths);
+  $('origCount').textContent = originalPaths.length;
+  $('countRange').max = originalPaths.length;
+  $('countNum').max = originalPaths.length;
+  if (+$('countNum').value > originalPaths.length) {
+    $('countNum').value = originalPaths.length;
+  }
+  // Aperçu original : on utilise la bbox + marge
+  const pad = Math.max(originalBBox.w, originalBBox.h) * 0.02;
+  const vb = [
+    originalBBox.minX - pad,
+    originalBBox.minY - pad,
+    originalBBox.w + 2*pad,
+    originalBBox.h + 2*pad
+  ];
+  render($('svgOrig'), originalPaths, vb);
+  $('svgOrig').dataset.vb = JSON.stringify(vb);
+  recompute();
+  $('download').disabled = false;
+  setStatus(`${originalPaths.length} sièges chargés.`);
+}
+
+/* ---------- Recalcul en temps réel ---------- */
+function recompute() {
+  if (!originalPaths.length) return;
+  const n = Math.max(1, Math.min(
+    originalPaths.length,
+    parseInt($('countNum').value, 10) || 100
+  ));
+
+  // Sélection régulière
+  const selected = selectRegular(originalPaths, n);
+
+  // Mise à l'échelle : on veut que les N sièges sélectionnés, agrandis,
+  // occupent la même enveloppe que l'original.
+  // Calcul de la bbox des sièges sélectionnés AVANT agrandissement.
+  const selBBox = bboxOfPaths(selected);
+  // Facteur d'échelle approximatif : racine carrée du ratio de nombre de sièges
+  // (surface occupée par les sièges ×3 en linéaire ≈ sqrt(600/100)=~2.45).
+  // Mais on veut que l'enveloppe globale reste identique : on centre et on
+  // applique un facteur qui rapproche la bbox sélectionnée de la bbox originale.
+  const scaleX = originalBBox.w / (selBBox.w || 1);
+  const scaleY = originalBBox.h / (selBBox.h || 1);
+  const scale = Math.min(scaleX, scaleY) * 0.98; // marge de sécurité
+
+  // Centre de l'enveloppe originale et de la sélection
+  const cx = originalBBox.minX + originalBBox.w/2;
+  const cy = originalBBox.minY + originalBBox.h/2;
+  const scx = selBBox.minX + selBBox.w/2;
+  const scy = selBBox.minY + selBBox.h/2;
+  const tx = cx - scx;
+  const ty = cy - scy;
+
+  // Transformation de chaque chemin sélectionné
+  currentNewPaths = selected.map(d => transformPath(d, scale, tx, ty, scx, scy));
+
+  // Rendu
+  const vb = JSON.parse($('svgOrig').dataset.vb);
+  render($('svgNew'), currentNewPaths, vb);
+  $('newCount').textContent = currentNewPaths.length;
+}
+
+/* ---------- Téléchargement ---------- */
+function download() {
+  const blob = new Blob(
+    [JSON.stringify(currentNewPaths, null, 4)],
+    { type: 'application/json' }
+  );
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `seatPaths_${currentNewPaths.length}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- Événements ---------- */
+$('loadUrl').addEventListener('click', () => {
+  const u = $('url').value.trim();
+  if (u) loadFromUrl(u);
+});
+$('file').addEventListener('change', (e) => {
+  if (e.target.files && e.target.files[0]) loadFromFile(e.target.files[0]);
+});
+$('countRange').addEventListener('input', (e) => {
+  $('countNum').value = e.target.value;
+  recompute();
+});
+$('countNum').addEventListener('input', (e) => {
+  let v = parseInt(e.target.value, 10);
+  if (isNaN(v)) return;
+  v = Math.max(1, Math.min(originalPaths.length || 1, v));
+  $('countRange').value = v;
+  recompute();
+});
+$('download').addEventListener('click', download);
+
+function setStatus(s) { $('status').textContent = s; }
+</script>
+</body>
+</html>
