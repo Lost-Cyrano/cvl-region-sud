@@ -1,409 +1,187 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="utf-8" />
-<title>Hémicycle – redimensionnement des sièges</title>
+<meta charset="UTF-8">
+<title>Hémicycle – 600 → 100 sièges</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; }
-  h1 { font-size: 1.2rem; margin: 0 0 12px; }
-  .bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
-  .bar label { font-size: .9rem; }
-  input[type="text"] { min-width: 320px; padding: 4px 6px; }
-  input[type="number"] { width: 80px; padding: 4px 6px; }
-  input[type="range"] { width: 260px; }
-  button { padding: 6px 12px; cursor: pointer; }
-  #status { font-size: .85rem; opacity: .8; }
-  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .panel { border: 1px solid #8884; border-radius: 8px; padding: 8px; }
-  .panel h2 { font-size: .95rem; margin: 0 0 6px; }
-  svg { width: 100%; height: auto; display: block; background: #fafafa; border-radius: 6px; }
-  @media (max-width: 900px) { .panels { grid-template-columns: 1fr; } }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 1rem; background:#f5f7fa; }
+  .controls { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin-bottom:1rem; }
+  input[type=text] { width: 420px; padding:.4rem .6rem; }
+  input[type=range] { width: 300px; }
+  .count { font-weight:700; font-size:1.2rem; }
+  .panel { display:flex; gap:1rem; flex-wrap:wrap; }
+  .card { background:#fff; border-radius:8px; padding:1rem; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  .card h2 { margin:.2rem 0 .6rem; font-size:1rem; }
+  svg { display:block; background:#fff; }
+  .seat { fill:#4a90d9; transition: fill .15s; }
+  .seat.kept { fill:#2b6cb0; }
+  .seat.removed { fill:#e2e8f0; }
+  .legend { font-size:.85rem; color:#555; }
 </style>
 </head>
 <body>
+<h1>Hémicycle – ajustement du nombre de sièges</h1>
 
-<h1>Hémicycle – redimensionnement des sièges</h1>
-
-<div class="bar">
-  <label>URL du JSON :
-    <input id="url" type="text" placeholder="https://.../seatPaths.json" />
+<div class="controls">
+  <label>URL du JSON :<br>
+    <input id="url" type="text" value="seatPaths.json">
   </label>
-  <button id="loadUrl">Charger l’URL</button>
-  <label>ou fichier local :
-    <input id="file" type="file" accept=".json,application/json" />
+  <button id="load">Charger</button>
+  <label>Nombre de sièges cible :
+    <input id="target" type="range" min="1" max="600" value="100">
   </label>
+  <span class="count" id="countLabel">100 sièges</span>
 </div>
 
-<div class="bar">
-  <label>Nombre de sièges :
-    <input id="countNum" type="number" min="1" max="2000" value="100" />
-  </label>
-  <input id="countRange" type="range" min="1" max="2000" value="100" />
-  <label>Facteur d’échelle manuel :
-    <input id="scaleNum" type="number" step="0.05" min="0.1" max="20" value="2.45" />
-  </label>
-  <label><input id="autoScale" type="checkbox" checked /> auto (√(N₀/N))</label>
-  <button id="download" disabled>Télécharger le nouveau JSON</button>
-  <span id="status">En attente du fichier…</span>
+<div class="legend">
+  Bleu foncé = siège conservé · Bleu clair = siège d'origine (600) · Gris = siège masqué
 </div>
 
-<div class="panels">
-  <div class="panel">
-    <h2>Aperçu original (<span id="origCount">0</span> sièges)</h2>
-    <svg id="svgOrig" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
+<div class="panel">
+  <div class="card">
+    <h2>Original (600 sièges)</h2>
+    <svg id="svgOriginal" width="900" height="520" viewBox="0 0 800 480"></svg>
   </div>
-  <div class="panel">
-    <h2>Aperçu modifié (<span id="newCount">0</span> sièges, échelle ×<span id="scaleShown">1</span>)</h2>
-    <svg id="svgNew" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet"></svg>
+  <div class="card">
+    <h2>Réduit (<span id="reducedTitle">100</span> sièges)</h2>
+    <svg id="svgReduced" width="900" height="520" viewBox="0 0 800 480"></svg>
   </div>
 </div>
 
 <script>
-/* ---------- Utilitaires ---------- */
-const $ = (id) => document.getElementById(id);
+let seats = [];        // {d, cx, cy, angle, radius}
+let originalLoaded = false;
 
-/* Parse un "path d" SVG en commandes. Gère M, L, H, V, C, S, Q, T, A, Z
-   (absolues et relatives). Suffisant pour les chemins fournis. */
-function parsePath(d) {
-  const tokens = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [];
-  const cmds = [];
-  let i = 0;
-  const isCmd = (t) => /^[a-zA-Z]$/.test(t);
-  while (i < tokens.length) {
-    const t = tokens[i];
-    if (isCmd(t)) {
-      const cmd = t; i++;
-      const args = [];
-      while (i < tokens.length && !isCmd(tokens[i])) {
-        args.push(parseFloat(tokens[i])); i++;
-      }
-      cmds.push({ cmd, args });
-    } else { i++; }
-  }
-  return cmds;
+// ---------- Chargement du JSON ----------
+async function loadJSON(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Erreur HTTP " + res.status);
+  const data = await res.json();
+  return data;
 }
 
-/* Points absolus d'un chemin (pour bbox et centre). */
-function pathPoints(d) {
-  const cmds = parsePath(d);
-  let x = 0, y = 0, sx = 0, sy = 0;
+// ---------- Extraction des centres et rayons depuis un path SVG ----------
+// Les paths fournis sont des polygones simples : on prend le barycentre des points
+// et le rayon moyen par rapport au centre de l'hémicycle (déduit globalement).
+function pathToPoints(d) {
+  // Extraire tous les nombres du path (commandes M, l, L, z, etc.)
+  const nums = d.match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || [];
   const pts = [];
-  for (const { cmd, args } of cmds) {
-    const rel = cmd === cmd.toLowerCase();
-    const C = cmd.toUpperCase();
-    if (C === 'M' || C === 'L' || C === 'T') {
-      for (let k = 0; k < args.length; k += 2) {
-        const nx = rel ? x + args[k] : args[k];
-        const ny = rel ? y + args[k+1] : args[k+1];
-        x = nx; y = ny;
-        if (C === 'M' && k === 0) { sx = x; sy = y; }
-        pts.push([x, y]);
-      }
-    } else if (C === 'H') {
-      for (const a of args) { x = rel ? x + a : a; pts.push([x, y]); }
-    } else if (C === 'V') {
-      for (const a of args) { y = rel ? y + a : a; pts.push([x, y]); }
-    } else if (C === 'C') {
-      for (let k = 0; k < args.length; k += 6) {
-        const x1 = rel ? x + args[k]   : args[k];
-        const y1 = rel ? y + args[k+1] : args[k+1];
-        const x2 = rel ? x + args[k+2] : args[k+2];
-        const y2 = rel ? y + args[k+3] : args[k+3];
-        const x3 = rel ? x + args[k+4] : args[k+4];
-        const y3 = rel ? y + args[k+5] : args[k+5];
-        pts.push([x1,y1],[x2,y2],[x3,y3]);
-        x = x3; y = y3;
-      }
-    } else if (C === 'Q' || C === 'S') {
-      for (let k = 0; k < args.length; k += 4) {
-        const x1 = rel ? x + args[k]   : args[k];
-        const y1 = rel ? y + args[k+1] : args[k+1];
-        const x2 = rel ? x + args[k+2] : args[k+2];
-        const y2 = rel ? y + args[k+3] : args[k+3];
-        pts.push([x1,y1],[x2,y2]);
-        x = x2; y = y2;
-      }
-    } else if (C === 'A') {
-      for (let k = 0; k < args.length; k += 7) {
-        const x2 = rel ? x + args[k+5] : args[k+5];
-        const y2 = rel ? y + args[k+6] : args[k+6];
-        pts.push([x2,y2]);
-        x = x2; y = y2;
-      }
-    } else if (C === 'Z') { x = sx; y = sy; }
+  for (let i = 0; i + 1 < nums.length; i += 2) {
+    pts.push({ x: parseFloat(nums[i]), y: parseFloat(nums[i+1]) });
   }
   return pts;
 }
 
-/* BBox d'un ensemble de chemins */
-function bboxOfPaths(paths) {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const d of paths) {
-    for (const [x, y] of pathPoints(d)) {
-      if (x < minX) minX = x;
-      if (y < minY) minY = y;
-      if (x > maxX) maxX = x;
-      if (y > maxY) maxY = y;
-    }
-  }
-  return { minX, minY, maxX, maxY, w: maxX-minX, h: maxY-minY };
+function centroid(pts) {
+  let x = 0, y = 0;
+  for (const p of pts) { x += p.x; y += p.y; }
+  return { x: x / pts.length, y: y / pts.length };
 }
 
-/* Centre (bbox) d'un chemin */
-function bboxOfOne(d) {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const [x, y] of pathPoints(d)) {
-    if (x < minX) minX = x;
-    if (y < minY) minY = y;
-    if (x > maxX) maxX = x;
-    if (y > maxY) maxY = y;
-  }
-  return { minX, minY, maxX, maxY,
-           cx: (minX+maxX)/2, cy: (minY+maxY)/2,
-           w: maxX-minX, h: maxY-minY };
-}
-
-/* Transforme un chemin SVG par homothétie de facteur `scale` autour d'un centre (cx,cy).
-   On convertit tout en coordonnées absolues pour éviter les problèmes de commandes
-   relatives après mise à l'échelle. */
-function scalePathAround(d, scale, cx, cy) {
-  const cmds = parsePath(d);
-  let x = 0, y = 0, sx = 0, sy = 0;
-  const out = [];
-  const f = (px, py) => [
-    (px - cx) * scale + cx,
-    (py - cy) * scale + cy
-  ];
-  const fmt = (n) => (Math.round(n * 1000) / 1000).toString();
-
-  for (const { cmd, args } of cmds) {
-    const rel = cmd === cmd.toLowerCase();
-    const C = cmd.toUpperCase();
-    if (C === 'M' || C === 'L' || C === 'T') {
-      for (let k = 0; k < args.length; k += 2) {
-        const nx = rel ? x + args[k] : args[k];
-        const ny = rel ? y + args[k+1] : args[k+1];
-        const [px, py] = f(nx, ny);
-        out.push(`${out.length === 0 || C === 'M' ? 'M' : 'L'}${fmt(px)} ${fmt(py)}`);
-        x = nx; y = ny;
-        if (C === 'M' && k === 0) { sx = x; sy = y; }
-      }
-    } else if (C === 'H') {
-      for (const a of args) {
-        x = rel ? x + a : a;
-        const [px, py] = f(x, y);
-        out.push(`L${fmt(px)} ${fmt(py)}`);
-      }
-    } else if (C === 'V') {
-      for (const a of args) {
-        y = rel ? y + a : a;
-        const [px, py] = f(x, y);
-        out.push(`L${fmt(px)} ${fmt(py)}`);
-      }
-    } else if (C === 'C') {
-      for (let k = 0; k < args.length; k += 6) {
-        const x1 = rel ? x + args[k]   : args[k];
-        const y1 = rel ? y + args[k+1] : args[k+1];
-        const x2 = rel ? x + args[k+2] : args[k+2];
-        const y2 = rel ? y + args[k+3] : args[k+3];
-        const x3 = rel ? x + args[k+4] : args[k+4];
-        const y3 = rel ? y + args[k+5] : args[k+5];
-        const [p1x,p1y] = f(x1,y1);
-        const [p2x,p2y] = f(x2,y2);
-        const [p3x,p3y] = f(x3,y3);
-        out.push(`C${fmt(p1x)} ${fmt(p1y)} ${fmt(p2x)} ${fmt(p2y)} ${fmt(p3x)} ${fmt(p3y)}`);
-        x = x3; y = y3;
-      }
-    } else if (C === 'Q' || C === 'S') {
-      for (let k = 0; k < args.length; k += 4) {
-        const x1 = rel ? x + args[k]   : args[k];
-        const y1 = rel ? y + args[k+1] : args[k+1];
-        const x2 = rel ? x + args[k+2] : args[k+2];
-        const y2 = rel ? y + args[k+3] : args[k+3];
-        const [p1x,p1y] = f(x1,y1);
-        const [p2x,p2y] = f(x2,y2);
-        out.push(`${C}${fmt(p1x)} ${fmt(p1y)} ${fmt(p2x)} ${fmt(p2y)}`);
-        x = x2; y = y2;
-      }
-    } else if (C === 'A') {
-      for (let k = 0; k < args.length; k += 7) {
-        const rx = args[k] * scale, ry = args[k+1] * scale;
-        const rot = args[k+2], large = args[k+3], sweep = args[k+4];
-        const x2 = rel ? x + args[k+5] : args[k+5];
-        const y2 = rel ? y + args[k+6] : args[k+6];
-        const [p2x,p2y] = f(x2,y2);
-        out.push(`A${fmt(rx)} ${fmt(ry)} ${rot} ${large} ${sweep} ${fmt(p2x)} ${fmt(p2y)}`);
-        x = x2; y = y2;
-      }
-    } else if (C === 'Z') {
-      out.push('Z');
-      x = sx; y = sy;
-    }
-  }
-  return out.join(' ');
-}
-
-/* Sélection régulière de N éléments */
-function selectRegular(arr, n) {
-  if (n >= arr.length) return arr.slice();
-  if (n <= 0) return [];
-  const out = [];
-  const step = arr.length / n;
-  for (let i = 0; i < n; i++) out.push(arr[Math.floor(i * step)]);
-  return out;
-}
-
-/* Rendu SVG */
-function render(svg, paths, viewBox) {
-  svg.innerHTML = '';
-  const [vx, vy, vw, vh] = viewBox;
-  svg.setAttribute('viewBox', `${vx} ${vy} ${vw} ${vh}`);
-  for (const d of paths) {
-    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    p.setAttribute('d', d);
-    p.setAttribute('fill', '#4a90d9');
-    p.setAttribute('stroke', '#1c3d5a');
-    p.setAttribute('stroke-width', '0.3');
-    svg.appendChild(p);
-  }
-}
-
-/* ---------- État global ---------- */
-let originalPaths = [];
-let originalBBox = null;
-let currentNewPaths = [];
-
-/* ---------- Chargement ---------- */
-async function loadFromUrl(url) {
-  setStatus('Chargement…');
-  try {
-    const r = await fetch(url, { cache: 'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const data = await r.json();
-    if (!Array.isArray(data)) throw new Error('Le JSON doit être un tableau');
-    onLoaded(data);
-  } catch (e) { setStatus('Erreur : ' + e.message); }
-}
-
-function loadFromFile(file) {
-  const fr = new FileReader();
-  fr.onload = () => {
-    try {
-      const data = JSON.parse(fr.result);
-      if (!Array.isArray(data)) throw new Error('Le JSON doit être un tableau');
-      onLoaded(data);
-    } catch (e) { setStatus('Erreur : ' + e.message); }
-  };
-  fr.readAsText(file);
-}
-
-function onLoaded(data) {
-  originalPaths = data;
-  originalBBox = bboxOfPaths(originalPaths);
-  $('origCount').textContent = originalPaths.length;
-  $('countRange').max = originalPaths.length;
-  $('countNum').max = originalPaths.length;
-  if (+$('countNum').value > originalPaths.length) {
-    $('countNum').value = originalPaths.length;
-  }
-  // Facteur auto initial
-  updateAutoScale();
-  // ViewBox = bbox originale + petite marge
-  const pad = Math.max(originalBBox.w, originalBBox.h) * 0.02;
-  const vb = [
-    originalBBox.minX - pad,
-    originalBBox.minY - pad,
-    originalBBox.w + 2*pad,
-    originalBBox.h + 2*pad
-  ];
-  render($('svgOrig'), originalPaths, vb);
-  $('svgOrig').dataset.vb = JSON.stringify(vb);
-  recompute();
-  $('download').disabled = false;
-  setStatus(`${originalPaths.length} sièges chargés.`);
-}
-
-/* Met à jour le facteur d'échelle auto en fonction du nombre de sièges */
-function updateAutoScale() {
-  if (!$('autoScale').checked) return;
-  const n = Math.max(1, parseInt($('countNum').value, 10) || 100);
-  const n0 = originalPaths.length || 1;
-  const scale = Math.sqrt(n0 / n);
-  $('scaleNum').value = (Math.round(scale * 1000) / 1000);
-  $('scaleShown').textContent = $('scaleNum').value;
-}
-
-/* ---------- Recalcul en temps réel ---------- */
-function recompute() {
-  if (!originalPaths.length) return;
-  const n = Math.max(1, Math.min(
-    originalPaths.length,
-    parseInt($('countNum').value, 10) || 100
-  ));
-  updateAutoScale();
-  const scale = Math.max(0.05, parseFloat($('scaleNum').value) || 1);
-  $('scaleShown').textContent = (Math.round(scale * 1000) / 1000);
-
-  const selected = selectRegular(originalPaths, n);
-
-  // Chaque siège conservé est agrandi AUTOUR DE SON PROPRE CENTRE.
-  // On calcule le centre à partir de sa bbox.
-  currentNewPaths = selected.map(d => {
-    const b = bboxOfOne(d);
-    return scalePathAround(d, scale, b.cx, b.cy);
+function analyse(seatsPaths) {
+  // 1) Barycentres de tous les sièges
+  const raw = seatsPaths.map(d => {
+    const pts = pathToPoints(d);
+    const c = centroid(pts);
+    return { d, cx: c.x, cy: c.y };
   });
 
-  const vb = JSON.parse($('svgOrig').dataset.vb);
-  render($('svgNew'), currentNewPaths, vb);
-  $('newCount').textContent = currentNewPaths.length;
+  // 2) Déduire le centre de l'hémicycle : moyenne des barycentres
+  //    (l'hémicycle est centré vers le bas-milieu de la salle)
+  const cx0 = raw.reduce((s, r) => s + r.cx, 0) / raw.length;
+  const cy0 = raw.reduce((s, r) => s + r.cy, 0) / raw.length;
+
+  // 3) Calculer angle et rayon de chaque siège par rapport à ce centre
+  for (const r of raw) {
+    const dx = r.cx - cx0;
+    const dy = r.cy - cy0;
+    r.radius = Math.hypot(dx, dy);
+    // angle dans [0, PI] car hémicycle au-dessus du centre
+    r.angle = Math.atan2(-dy, dx); // -dy pour orienter vers le haut
+  }
+
+  return raw;
 }
 
-/* ---------- Téléchargement ---------- */
-function download() {
-  const blob = new Blob(
-    [JSON.stringify(currentNewPaths, null, 4)],
-    { type: 'application/json' }
-  );
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `seatPaths_${currentNewPaths.length}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+// ---------- Construction du SVG ----------
+function buildSVG(svgEl, seats, targetCount = null) {
+  svgEl.innerHTML = "";
+
+  // Bounding box globale pour viewBox
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const s of seats) {
+    const pts = pathToPoints(s.d);
+    for (const p of pts) {
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+    }
+  }
+  const pad = 10;
+  svgEl.setAttribute("viewBox",
+    `${minX - pad} ${minY - pad} ${maxX - minX + 2*pad} ${maxY - minY + 2*pad}`);
+
+  // Sélection des sièges à conserver
+  let kept = new Set();
+  if (targetCount && targetCount < seats.length) {
+    // Trie par (rayon, angle) pour un échantillonnage régulier
+    const sorted = [...seats].sort((a, b) => {
+      if (Math.abs(a.radius - b.radius) > 5) return a.radius - b.radius;
+      return a.angle - b.angle;
+    });
+    const step = sorted.length / targetCount;
+    for (let i = 0; i < targetCount; i++) {
+      kept.add(sorted[Math.floor(i * step)]);
+    }
+  } else {
+    for (const s of seats) kept.add(s);
+  }
+
+  // Dessin
+  for (const s of seats) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", s.d);
+    path.setAttribute("class", kept.has(s) ? "seat kept" : "seat removed");
+    if (targetCount) {
+      path.setAttribute("opacity", kept.has(s) ? "1" : "0.25");
+    }
+    svgEl.appendChild(path);
+  }
 }
 
-/* ---------- Événements ---------- */
-$('loadUrl').addEventListener('click', () => {
-  const u = $('url').value.trim();
-  if (u) loadFromUrl(u);
-});
-$('file').addEventListener('change', (e) => {
-  if (e.target.files && e.target.files[0]) loadFromFile(e.target.files[0]);
-});
-$('countRange').addEventListener('input', (e) => {
-  $('countNum').value = e.target.value;
-  updateAutoScale();
-  recompute();
-});
-$('countNum').addEventListener('input', (e) => {
-  let v = parseInt(e.target.value, 10);
-  if (isNaN(v)) return;
-  v = Math.max(1, Math.min(originalPaths.length || 1, v));
-  $('countRange').value = v;
-  updateAutoScale();
-  recompute();
-});
-$('scaleNum').addEventListener('input', () => {
-  $('autoScale').checked = false;
-  recompute();
-});
-$('autoScale').addEventListener('change', () => {
-  updateAutoScale();
-  recompute();
-});
-$('download').addEventListener('click', download);
+// ---------- Mise à jour ----------
+function updateReduced(target) {
+  document.getElementById("countLabel").textContent = target + " sièges";
+  document.getElementById("reducedTitle").textContent = target;
+  buildSVG(document.getElementById("svgReduced"), seats, target);
+}
 
-function setStatus(s) { $('status').textContent = s; }
+// ---------- Événements ----------
+document.getElementById("load").addEventListener("click", async () => {
+  const url = document.getElementById("url").value.trim();
+  try {
+    const paths = await loadJSON(url);
+    seats = analyse(paths);
+    originalLoaded = true;
+
+    buildSVG(document.getElementById("svgOriginal"), seats, null);
+
+    const target = parseInt(document.getElementById("target").value, 10);
+    updateReduced(target);
+  } catch (e) {
+    alert("Impossible de charger le fichier : " + e.message);
+  }
+});
+
+document.getElementById("target").addEventListener("input", (e) => {
+  if (!originalLoaded) return;
+  updateReduced(parseInt(e.target.value, 10));
+});
+
+// Chargement automatique au démarrage
+window.addEventListener("load", () => {
+  document.getElementById("load").click();
+});
 </script>
 </body>
 </html>
